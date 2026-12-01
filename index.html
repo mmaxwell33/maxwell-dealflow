@@ -32,7 +32,7 @@
   <link rel="apple-touch-icon" sizes="152x152" href="icons/icon-152-v3.png">
   <link rel="apple-touch-icon" sizes="167x167" href="icons/icon-167-v3.png">
 
-  <link rel="stylesheet" href="css/app.css?v=8">
+  <link rel="stylesheet" href="css/app.css?v=9">
 
   <!-- SCRIPTS (PR #11) — moved to <head> with defer so the preload scanner
        starts downloads in parallel with the HTML parse. Execution still
@@ -52,6 +52,7 @@
   <script defer src="js/offerprep.js"></script>
   <script defer src="js/offerflow.js"></script>
   <script defer src="js/expenses.js"></script>
+  <script defer src="js/today.js"></script>
   <script defer src="js/offers.js"></script>
   <script defer src="js/listings.js"></script>
   <script defer src="js/showings.js"></script>
@@ -221,7 +222,10 @@
         </defs></svg>
 
         <!-- MAIN (always visible, not collapsible) -->
-        <button class="nav-item active" data-tab="overview" onclick="App.switchTab('overview')">
+        <button class="nav-item active" data-tab="today" onclick="App.switchTab('today')">
+          <span class="nav-icon"><svg><use href="#ic-overview"/></svg></span><span class="nav-label">Today</span>
+        </button>
+        <button class="nav-item" data-tab="overview" onclick="App.switchTab('overview')">
           <span class="nav-icon"><svg><use href="#ic-overview"/></svg></span><span class="nav-label">Overview</span>
         </button>
         <button class="nav-item" data-tab="approvals" onclick="App.switchTab('approvals')">
@@ -406,7 +410,12 @@
     <nav id="breadcrumb" class="breadcrumb" aria-label="Breadcrumb"></nav>
 
     <!-- OVERVIEW SCREEN -->
-    <div id="screen-overview" class="screen active" style="padding:16px;">
+    <!-- TODAY (home screen, js/today.js). Fills itself; empty sections hide. -->
+    <div id="screen-today" class="screen active" style="padding:16px;max-width:820px;">
+      <div id="today-body"><div class="op-sub">Loading your day...</div></div>
+    </div>
+
+    <div id="screen-overview" class="screen" style="padding:16px;">
 
       <!-- Hero greeting v2 -->
       <div class="hero2">
@@ -2003,7 +2012,7 @@
   <button id="mobile-fab" style="display:none;" onclick="App.toggleFab()">➕</button>
 
   <nav id="mobile-bottom-nav" style="display:none;">
-    <button class="mob-nav-item active" data-tab="overview" onclick="App.switchTab('overview')">
+    <button class="mob-nav-item active" data-tab="today" onclick="App.switchTab('today')">
       <span class="mob-nav-icon">🏠</span>
       <span class="mob-nav-label">Home</span>
     </button>

@@ -3,7 +3,7 @@ const { createClient } = supabase;
 const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 let currentAgent = null;
-let currentTab = 'overview';
+let currentTab = 'today';
 
 // ── PWA Install Prompt ────────────────────────────────────────────────────────
 let _pwaInstallPrompt = null;
@@ -248,6 +248,9 @@ const App = {
     // Load critical first-paint data in parallel.
     // loadOverview is awaited so the dashboard tiles render before we hand off.
     await App.loadOverview();
+    // Today is the home screen (js/today.js); Overview still loads for its counts
+    if (typeof Today !== 'undefined') Today.load();
+    App.setBreadcrumb('today');
     Clients.load();
     Viewings.load();
     Offers.load();
@@ -1052,6 +1055,7 @@ const App = {
     });
     document.getElementById('main-content').scrollTop = 0;
     // Lazy load modules
+    if (tab === 'today' && typeof Today !== 'undefined') Today.load();
     if (tab === 'approvals') Approvals.load();
     if (tab === 'activity') ActivityLog.load();
     if (tab === 'commissions') Commission.load();
@@ -1085,7 +1089,7 @@ const App = {
   // Breadcrumb trail — reflects the sidebar hierarchy (Section › Screen) so you
   // always know where you are. "DealFlow" is clickable back to Overview.
   BREADCRUMB_MAP: {
-    overview:{label:'Overview'}, approvals:{label:'Approvals'}, activity:{label:'Activity'},
+    today:{label:'Today'}, overview:{label:'Overview'}, approvals:{label:'Approvals'}, activity:{label:'Activity'},
     clients:{group:'Clients',label:'All Clients'}, tracker:{group:'Clients',label:'Tracker'},
     formresponses:{group:'Clients',label:'Form Responses'},
     viewings:{group:'Deals',label:'Viewings'}, responses:{group:'Deals',label:'Client Responses'},
@@ -1111,11 +1115,11 @@ const App = {
     const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
     const sep = '<span class="bc-sep">›</span>';
     const parts = [];
-    // Home crumb (clickable) — unless we're already on Overview
-    if (tab === 'overview') {
-      parts.push('<span class="bc-item">DealFlow</span>', sep, '<span class="bc-current">Overview</span>');
+    // Home crumb (clickable) unless we're already on Today, the home screen
+    if (tab === 'today') {
+      parts.push('<span class="bc-item">DealFlow</span>', sep, '<span class="bc-current">Today</span>');
     } else {
-      parts.push('<a class="bc-item" onclick="App.switchTab(\'overview\')">DealFlow</a>');
+      parts.push('<a class="bc-item" onclick="App.switchTab(\'today\')">DealFlow</a>');
       if (meta.group) parts.push(sep, `<span class="bc-item">${esc(meta.group)}</span>`);
       parts.push(sep, `<span class="bc-current">${esc(meta.label)}</span>`);
     }
@@ -1128,7 +1132,9 @@ const App = {
 
   async loadOverview() {
     if (!currentAgent?.id) return;
-    App.setBreadcrumb('overview');   // ensure the trail shows on first load
+    // Only when Overview is the screen on show: this also runs after other
+    // actions (adding a client) and must not relabel the screen you are on.
+    if (currentTab === 'overview') App.setBreadcrumb('overview');
     const agentId = currentAgent.id;
     const now = new Date();
     const weekAgo = new Date(now - 7*24*60*60*1000).toISOString();
