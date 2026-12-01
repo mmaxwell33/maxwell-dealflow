@@ -1,4 +1,5 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
+import { requireGmailOwner } from '../_shared/gmail-owner.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -109,6 +110,15 @@ function stripHtml(html: string): string {
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
+  }
+
+  // Only the signed-in owner of the connected Gmail (2026-12-01). Before
+  // this, anyone with the public anon key from config.js got messages back.
+  const owner = await requireGmailOwner(req);
+  if (!owner.ok) {
+    return new Response(JSON.stringify({ error: owner.error }), {
+      status: owner.status, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
   }
 
   try {
