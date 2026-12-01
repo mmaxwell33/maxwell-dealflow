@@ -19,6 +19,7 @@
  */
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
+import { requireScheduler } from '../_shared/scheduler-only.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -356,6 +357,9 @@ async function queueEmail(
 // ─── Main handler ─────────────────────────────────────────────────────────────
 
 serve(async (req) => {
+  // Only the database scheduler may run this (migration 136, _shared/scheduler-only.ts)
+  const denied = requireScheduler(req);
+  if (denied) return denied;
   const corsHeaders = {
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',

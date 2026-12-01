@@ -17,6 +17,7 @@
 //   SUPABASE_SERVICE_ROLE_KEY — used to bypass RLS while reading everything to back up
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
+import { requireScheduler } from '../_shared/scheduler-only.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 const corsHeaders = {
@@ -25,6 +26,9 @@ const corsHeaders = {
 };
 
 serve(async (req) => {
+  // Only the database scheduler may run this (migration 136, _shared/scheduler-only.ts)
+  const denied = requireScheduler(req);
+  if (denied) return denied;
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
   }

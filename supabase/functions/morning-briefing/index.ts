@@ -15,6 +15,7 @@
  */
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
+import { requireScheduler } from '../_shared/scheduler-only.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { encode as base64Encode } from 'https://deno.land/std@0.168.0/encoding/base64.ts';
 
@@ -147,6 +148,9 @@ function qpEncode(input: string): string {
 // ─── Main handler ─────────────────────────────────────────────────────────────
 
 serve(async (req) => {
+  // Only the database scheduler may run this (migration 136, _shared/scheduler-only.ts)
+  const denied = requireScheduler(req);
+  if (denied) return denied;
   const corsHeaders = {
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'POST, GET, OPTIONS',

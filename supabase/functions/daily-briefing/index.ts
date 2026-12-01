@@ -18,6 +18,7 @@
 //   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY  — built-in
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
+import { requireScheduler } from '../_shared/scheduler-only.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 const corsHeaders = {
@@ -379,6 +380,9 @@ Bad example (too short, no definition, no example):
 If you generate fewer than 22 turns or fewer than 1500 total words, the response is rejected and the user gets nothing.`;
 
 serve(async (req) => {
+  // Only the database scheduler may run this (migration 136, _shared/scheduler-only.ts)
+  const denied = requireScheduler(req);
+  if (denied) return denied;
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
   }
