@@ -1,15 +1,17 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// check-completed-viewings — Maxwell DealFlow CRM
+// check-completed-viewings: Maxwell DealFlow CRM
 //
-// Runs every 5 minutes via pg_cron (see migration 047). The job that the
-// JavaScript browser-side `Notify.checkCompletedViewings()` was doing now
-// happens server-side too — which means push notifications fire to the
-// agent's phone EVEN WHEN THE APP IS CLOSED.
+// Runs every 5 minutes via pg_cron (migration 130; 047 had a placeholder
+// address). The job that the browser-side `Notify.checkCompletedViewings()`
+// does while the app is open also happens server-side, so the push fires to
+// the agent's phone EVEN WHEN THE APP IS CLOSED.
 //
 // What it does:
-//   1. Pulls all viewings where viewing_status='Scheduled' and the viewing's
-//      end time is in the past (with a 5-minute buffer, or no buffer if
-//      there's an offer deadline within 6 hours).
+//   1. Pulls Scheduled / Confirmed viewings whose end time has passed, in
+//      Newfoundland time (5-minute buffer, or none if an offer deadline is
+//      within 6 hours). The rules live in viewingtime.js and are unit tested.
+//      The agent and client name come from the linked client: viewings has
+//      no agent_id or client_name column.
 //   2. Flips each one to viewing_status='Completed'.
 //   3. For each, calls the existing /functions/v1/send-push edge function
 //      with the agent's push subscriptions, firing a "How was the viewing?"
@@ -25,23 +27,25 @@
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { completionState, fmtTime12, nlToday } from './viewingtime.js';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
+// viewings has NO agent_id or client_name column: both come from the linked
+// client row (the same way the app's Notify.checkCompletedViewings scopes it).
 interface ViewingRow {
   id: string;
-  agent_id: string;
   client_id: string | null;
-  client_name: string | null;
   property_address: string | null;
-  viewing_date: string;       // YYYY-MM-DD
-  viewing_time: string | null; // HH:MM:SS
-  duration_minutes: number | null;
+  viewing_date: string;          // YYYY-MM-DD, Newfoundland date
+  viewing_time: string | null;   // HH:MM:SS, Newfoundland time
+  viewing_duration: number | null;
   offer_due_date: string | null;
   offer_due_time: string | null;
+  clients: { full_name: string | null; agent_id: string | null } | null;
 }
 
 interface PushSub {
@@ -62,15 +66,14 @@ serve(async (req) => {
   const now = new Date();
   const summary = { scanned: 0, completed: 0, pushSent: 0, pushFailed: 0, errors: [] as string[] };
 
-  // ── 1. Pull all currently-Scheduled viewings whose viewing_date is today
-  // or earlier. We filter by end-time client-side below so we can apply the
-  // urgent-offer-deadline logic the browser version uses.
-  const todayIso = now.toISOString().slice(0, 10);
+  // ── 1. Pull Scheduled / Confirmed viewings dated today (Newfoundland) or
+  // earlier. Whether each has actually finished is worked out below with the
+  // same rules as the app (viewingtime.js, unit tested).
   const { data: viewings, error: vErr } = await supabase
     .from('viewings')
-    .select('id, agent_id, client_id, client_name, property_address, viewing_date, viewing_time, duration_minutes, offer_due_date, offer_due_time')
-    .eq('viewing_status', 'Scheduled')
-    .lte('viewing_date', todayIso);
+    .select('id, client_id, property_address, viewing_date, viewing_time, viewing_duration, offer_due_date, offer_due_time, clients(full_name, agent_id)')
+    .in('viewing_status', ['Scheduled', 'Confirmed'])
+    .lte('viewing_date', nlToday(now));
 
   if (vErr) {
     return json({ error: vErr.message, summary }, 500);
@@ -79,30 +82,20 @@ serve(async (req) => {
 
   for (const v of (viewings as ViewingRow[]) || []) {
     try {
-      // ── 2. Compute viewing end time (default 60 min if duration missing)
-      const viewingStart = new Date(`${v.viewing_date}T${v.viewing_time || '12:00'}:00`);
-      const durationMin = v.duration_minutes || 60;
-      const viewingEnd = new Date(viewingStart.getTime() + durationMin * 60 * 1000);
+      // ── 2-3. Finished yet? End = start + viewing_duration (30 min default),
+      // plus a 5 min buffer unless offers are due within 6 hours. NL time.
+      const { due, urgent: hasUrgentDeadline } = completionState(v, now);
+      if (!due) continue; // Not yet time
 
-      // ── 3. Trigger window — same logic as Notify.checkCompletedViewings:
-      // urgent offer deadline (<=6h after viewing end) → no buffer; else +5 min
-      let hasUrgentDeadline = false;
-      if (v.offer_due_date) {
-        const deadline = new Date(`${v.offer_due_date}T${v.offer_due_time || '23:59'}:00`);
-        const hoursUntilDeadline = (deadline.getTime() - now.getTime()) / (1000 * 60 * 60);
-        if (hoursUntilDeadline <= 6 && hoursUntilDeadline > 0) hasUrgentDeadline = true;
-      }
-      const triggerTime = hasUrgentDeadline
-        ? viewingEnd
-        : new Date(viewingEnd.getTime() + 5 * 60 * 1000);
-      if (now < triggerTime) continue; // Not yet time
+      const agentId = v.clients?.agent_id;
+      if (!agentId) continue; // No owning agent: leave it for the app
 
       // ── 4. Flip status to Completed
       const { error: uErr } = await supabase
         .from('viewings')
         .update({ viewing_status: 'Completed', updated_at: now.toISOString() })
         .eq('id', v.id)
-        .eq('viewing_status', 'Scheduled'); // Optimistic guard against double-flips
+        .in('viewing_status', ['Scheduled', 'Confirmed']); // Guard against double-flips
       if (uErr) {
         summary.errors.push(`update ${v.id}: ${uErr.message}`);
         continue;
@@ -111,24 +104,20 @@ serve(async (req) => {
 
       // ── 5. Build the push payload
       const address = v.property_address || 'the property';
-      const clientName = v.client_name || 'your client';
+      const clientName = v.clients?.full_name || 'your client';
       let title = 'How was the viewing?';
-      let body = `${address} with ${clientName} — tap to record feedback`;
+      let body = `${address} with ${clientName}. Tap to record feedback.`;
       if (hasUrgentDeadline) {
-        const t = v.offer_due_time ? v.offer_due_time.slice(0, 5) : '';
-        const fmt = t ? (() => {
-          const [h, m] = t.split(':').map(Number);
-          return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`;
-        })() : 'tonight';
-        title = 'Viewing done — offers due soon!';
-        body = `URGENT: Offers due ${fmt}! ${address} with ${clientName} — record feedback now`;
+        const fmt = fmtTime12(v.offer_due_time) || 'tonight';
+        title = 'Viewing done: offers due soon';
+        body = `Offers due ${fmt}. ${address} with ${clientName}. Record feedback now.`;
       }
 
       // ── 6. Pull the agent's push subscriptions
       const { data: subs, error: sErr } = await supabase
         .from('push_subscriptions')
         .select('endpoint, p256dh, auth')
-        .eq('agent_id', v.agent_id);
+        .eq('agent_id', agentId);
       if (sErr) {
         summary.errors.push(`subs ${v.id}: ${sErr.message}`);
         continue;
