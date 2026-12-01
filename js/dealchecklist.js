@@ -21,11 +21,21 @@ const DealChecklist = {
     return d.toISOString().slice(0, 10);
   },
 
-  tasks(offer, acceptDate) {
+  // defaults: optional { inspection_days, financing_days,
+  // closing_days_no_inspection, closing_days_with_inspection } from
+  // DealDates.defaultsFor (js/dealdates.js). When given, dates the offer does
+  // not carry fall back to that shared rule (closing 21 / 28 days, walk-through
+  // on closing day). Without it the original fixed fallbacks apply.
+  tasks(offer, acceptDate, defaults = null) {
     const o = offer || {};
     const add = (base, n) => DealChecklist.addDays(base, n);
     const day = v => (v ? String(v).slice(0, 10) : null);
     const noInspection = !!o.inspection_skipped;
+    const dd = defaults && typeof defaults === 'object' ? defaults : null;
+    const closingFallback = dd
+      ? add(acceptDate, noInspection ? dd.closing_days_no_inspection : dd.closing_days_with_inspection)
+      : null;
+    const closing = day(o.closing_date) || closingFallback;
 
     return [
       // Legal
@@ -37,13 +47,13 @@ const DealChecklist = {
       { title: 'Confirm client has submitted mortgage application', category: 'Financing', due: add(acceptDate, 3) },
       { title: 'Provide all required documents to mortgage lender', category: 'Financing', due: add(acceptDate, 5) },
       { title: 'Confirm mortgage approval with lender', category: 'Financing', due: add(acceptDate, 8) },
-      { title: 'Ensure financing condition is waived or extended', category: 'Financing', due: day(o.financing_date) || add(acceptDate, 10) },
+      { title: 'Ensure financing condition is waived or extended', category: 'Financing', due: day(o.financing_date) || add(acceptDate, dd ? dd.financing_days : 10) },
       // Inspection, only when there is one
       ...(noInspection ? [] : [
         { title: 'Book home inspection appointment', category: 'Inspection', due: add(acceptDate, 3) },
         { title: 'Attend home inspection with client', category: 'Inspection', due: add(acceptDate, 7) },
         { title: 'Review inspection report and negotiate repairs if needed', category: 'Inspection', due: add(acceptDate, 9) },
-        { title: 'Ensure inspection condition is waived or resolved', category: 'Inspection', due: day(o.inspection_date) || add(acceptDate, 10) },
+        { title: 'Ensure inspection condition is waived or resolved', category: 'Inspection', due: day(o.inspection_date) || add(acceptDate, dd ? dd.inspection_days : 10) },
       ]),
       // Sale of the buyer's own home (Schedule A). Only when it is a condition.
       ...(o.sale_condition_date ? [
@@ -56,12 +66,12 @@ const DealChecklist = {
       { title: 'Remind client to book a moving company', category: 'Moving', due: add(acceptDate, 14) },
       { title: 'Confirm moving date and logistics with client', category: 'Moving', due: add(acceptDate, 28) },
       // Walkthrough & Closing
-      { title: 'Schedule final walkthrough with client', category: 'General', due: day(o.walkthrough_date) || add(acceptDate, 28) },
-      { title: 'Conduct final walkthrough of the property', category: 'General', due: day(o.walkthrough_date) || add(acceptDate, 28) },
+      { title: 'Schedule final walkthrough with client', category: 'General', due: day(o.walkthrough_date) || closingFallback || add(acceptDate, 28) },
+      { title: 'Conduct final walkthrough of the property', category: 'General', due: day(o.walkthrough_date) || closingFallback || add(acceptDate, 28) },
       { title: 'Confirm all conditions have been met and waived', category: 'Legal', due: add(acceptDate, 12) },
-      { title: 'Confirm closing costs with lawyer (client must prepare bank draft)', category: 'Legal', due: o.closing_date ? add(o.closing_date, -3) : add(acceptDate, 25) },
-      { title: 'Coordinate key handover with listing agent', category: 'General', due: day(o.closing_date) || add(acceptDate, 30) },
-      { title: 'Post-closing: send congratulations and request Google review', category: 'General', due: o.closing_date ? add(o.closing_date, 3) : add(acceptDate, 33) },
+      { title: 'Confirm closing costs with lawyer (client must prepare bank draft)', category: 'Legal', due: closing ? add(closing, -3) : add(acceptDate, 25) },
+      { title: 'Coordinate key handover with listing agent', category: 'General', due: closing || add(acceptDate, 30) },
+      { title: 'Post-closing: send congratulations and request Google review', category: 'General', due: closing ? add(closing, 3) : add(acceptDate, 33) },
     ];
   }
 };

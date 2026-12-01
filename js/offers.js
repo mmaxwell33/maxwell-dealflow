@@ -1189,6 +1189,14 @@ const Pipeline = {
   async askAcceptanceDetails(offer, client) {
     const today = new Date().toISOString().slice(0,10);
     const addDays = n => { const d = new Date(); d.setDate(d.getDate()+n); return d.toISOString().slice(0,10); };
+    // Suggested dates come from one shared rule (js/dealdates.js): closing 21
+    // days with no inspection, 28 with one, walk-through on closing day,
+    // weekends and holidays moved. addDays is only the fallback if that file
+    // did not load. A skipped date leaves its field empty.
+    const ddOk = typeof DealDates !== 'undefined';
+    const ddDefaults = ddOk ? DealDates.defaultsFor(currentAgent) : null;
+    const sug = ddOk ? DealDates.suggest(DealDates.today(), offer.offer_terms, ddDefaults) : null;
+    const dd = (k, n) => sug ? (sug[k].date || '') : addDays(n);
     Pipeline._pendingOffer = offer;
     Pipeline._pendingClient = client;
 
@@ -1268,22 +1276,22 @@ const Pipeline = {
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">
         <div class="form-group" style="margin-bottom:0;">
           <label class="form-label">Financing Date</label>
-          <input class="form-input" type="date" id="ad-financing" value="${addDays(10)}">
+          <input class="form-input" type="date" id="ad-financing" value="${dd('financing', 10)}">
         </div>
         <div class="form-group" style="margin-bottom:0;">
           <label class="form-label">Final Closing Date</label>
-          <input class="form-input" type="date" id="ad-closing" value="${addDays(30)}">
+          <input class="form-input" type="date" id="ad-closing" value="${dd('closing', 30)}">
         </div>
         <div class="form-group" style="margin-bottom:0;">
           <label class="form-label">Inspection Date</label>
-          <input class="form-input" type="date" id="ad-inspection" value="${addDays(7)}">
+          <input class="form-input" type="date" id="ad-inspection" value="${dd('inspection', 7)}">
           <label style="display:flex;align-items:center;gap:4px;font-size:10px;color:var(--text3);margin-top:3px;">
             <input type="checkbox" id="ad-inspection-skip"> Skip inspection
           </label>
         </div>
         <div class="form-group" style="margin-bottom:0;">
           <label class="form-label">Final Walkthrough</label>
-          <input class="form-input" type="date" id="ad-walkthrough" value="${addDays(28)}">
+          <input class="form-input" type="date" id="ad-walkthrough" value="${dd('walkthrough', 28)}">
           <label style="display:flex;align-items:center;gap:4px;font-size:10px;color:var(--text3);margin-top:3px;">
             <input type="checkbox" id="ad-walkthrough-skip"> Skip walkthrough
           </label>
@@ -1336,6 +1344,7 @@ const Pipeline = {
       </div>
       <div id="ad-msg" style="margin-top:10px;font-size:12px;text-align:center;"></div>
     `);
+    if (sug) DealDates.bindAcceptanceModal(sug, offer.offer_terms, ddDefaults);
   },
 
   toggleCustomRate() {
@@ -1857,7 +1866,9 @@ const Pipeline = {
 
     // The task rules live in js/dealchecklist.js (unit tested). Inspection
     // tasks are left out when offer.inspection_skipped is set.
-    const tasks = DealChecklist.tasks(offer, acceptDate);
+    // Fallback dates follow the shared rule in js/dealdates.js when loaded.
+    const tasks = DealChecklist.tasks(offer, acceptDate,
+      typeof DealDates !== 'undefined' ? DealDates.defaultsFor(currentAgent) : null);
 
     const rows = tasks.map(t => ({
       agent_id: currentAgent.id,

@@ -72,6 +72,36 @@ describe('DealChecklist.tasks', () => {
     expect(due('Post-closing')).toBe('2026-12-18');            // closing + 3
   });
 
+  // Step 2: the shared defaults from js/dealdates.js
+  const DD = { inspection_days: 7, financing_days: 10, closing_days_no_inspection: 21, closing_days_with_inspection: 28 };
+
+  test('with shared defaults: closing 28 days, walk-through on closing day', () => {
+    const t = DealChecklist.tasks({}, accept, DD);
+    const due = title => t.find(x => x.title.startsWith(title)).due;
+    expect(due('Ensure financing')).toBe('2026-11-12');           // +10
+    expect(due('Ensure inspection')).toBe('2026-11-09');          // +7
+    expect(due('Coordinate key handover')).toBe('2026-11-30');    // +28
+    expect(due('Conduct final walkthrough')).toBe('2026-11-30');  // closing day
+    expect(due('Confirm closing costs')).toBe('2026-11-27');      // closing - 3
+  });
+
+  test('with shared defaults and no inspection: closing 21 days', () => {
+    const t = DealChecklist.tasks({ inspection_skipped: true }, accept, DD);
+    expect(t.find(x => x.title.startsWith('Coordinate key handover')).due).toBe('2026-11-23');
+  });
+
+  test('saved defaults change the fallbacks', () => {
+    const t = DealChecklist.tasks({}, accept, { ...DD, financing_days: 14 });
+    expect(t.find(x => x.title.startsWith('Ensure financing')).due).toBe('2026-11-16');
+  });
+
+  test('dates on the deal still beat the defaults', () => {
+    const t = DealChecklist.tasks({ closing_date: '2026-12-15', walkthrough_date: '2026-12-14' }, accept, DD);
+    const due = title => t.find(x => x.title.startsWith(title)).due;
+    expect(due('Coordinate key handover')).toBe('2026-12-15');
+    expect(due('Conduct final walkthrough')).toBe('2026-12-14');
+  });
+
   test('every task has a title, category and valid date', () => {
     for (const x of DealChecklist.tasks({ sale_condition_date: '2026-11-20' }, accept)) {
       expect(x.title).toBeTruthy();
