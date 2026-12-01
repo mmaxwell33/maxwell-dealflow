@@ -3,12 +3,15 @@
 // daily-automation, morning-briefing, daily-briefing, backup-data,
 // send-scheduled, check-completed-viewings, broker-reminders, check-followups.
 //
-// The schedules (migration 136) send the project's service key, read at run
-// time from Supabase Vault ('dealflow_service_key'). The public anon key in
+// The schedules send the scheduler password (migration 138): a random value
+// created inside the database in Vault ('dealflow_scheduler_secret'), in the
+// header x-dealflow-scheduler. This function reads the same value through
+// dealflow_scheduler_secret(), which only the service role may call, using its
+// own built-in key, and compares. Nobody copies a key. The public key in
 // config.js is NOT accepted: before this, anyone holding it could trigger
 // these jobs (and daily-briefing returned the finance snapshot).
 //
-// How the key is checked: rather than comparing it with one copy of the
+// Fallback (callers that send a service key instead): rather than comparing it with one copy of the
 // service key (the project has both classic and new keys, and the copy given
 // to functions need not be the one in Vault), the function asks Supabase Auth
 // itself. Only a genuine service key may list users through the admin API,
@@ -18,9 +21,28 @@
 // Returns a 401 Response to send back, or null when the caller is allowed.
 // A browser preflight (OPTIONS) is always allowed so System Health can ping.
 
-import { callerToken, hasServiceKey, serviceHeaders } from './keys.ts';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { callerToken, hasServiceKey, secretKey, serviceHeaders } from './keys.ts';
 
 const allowed = new Set<string>();
+
+// The scheduler password, read once per instance (refreshed every 10 minutes)
+let password: { value: string; at: number } | null = null;
+async function schedulerPassword(): Promise<string> {
+  if (password && Date.now() - password.at < 600_000) return password.value;
+  const admin = createClient(Deno.env.get('SUPABASE_URL') ?? '', secretKey());
+  const { data, error } = await admin.rpc('dealflow_scheduler_secret');
+  const value = !error && typeof data === 'string' ? data : '';
+  if (value) password = { value, at: Date.now() };
+  return value;
+}
+
+function samePassword(a: string, b: string): boolean {
+  let diff = a.length ^ b.length;
+  const n = Math.max(a.length, b.length);
+  for (let i = 0; i < n; i++) diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  return diff === 0;
+}
 
 function roleOf(token: string): string {
   try {
@@ -39,6 +61,16 @@ function refuse(): Response {
 
 export async function requireScheduler(req: Request): Promise<Response | null> {
   if (req.method === 'OPTIONS') return null;
+  // 1. The scheduler password (migration 138)
+  const sent = (req.headers.get('x-dealflow-scheduler') || '').trim();
+  if (sent) {
+    try {
+      const real = await schedulerPassword();
+      if (real && samePassword(sent, real)) return null;
+    } catch { /* fall through */ }
+    return refuse();
+  }
+  // 2. Fallback: a service key in Authorization or apikey
   // Classic keys arrive as Authorization: Bearer; new secret keys in apikey
   const token = callerToken(req);
   if (!token) return refuse();
