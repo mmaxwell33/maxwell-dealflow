@@ -8,7 +8,7 @@ what it does, and how to rotate it. **No actual values in this file.**
 | Name | Where | What |
 |---|---|---|
 | `SUPABASE_URL` | `config.js` (root) | `https://bxwmbrdndsetjwcexwpc.supabase.co` — project URL. Identifies the Supabase project; combining it with the anon key gives RLS-scoped public access. Safe to commit. |
-| `SUPABASE_ANON_KEY` | `config.js` + duplicated in `respond.html`, `intake.html`, `seller-intake.html`, `build.html` | JWT with `role: anon` and `exp: 2090574398` (≈ 2036). RLS gates what anon can do; the key itself is meant to be public. Listed here because we **do** want to track when this gets rotated. |
+| `SUPABASE_ANON_KEY` (variable name kept) | `config.js` + duplicated in `respond.html`, `intake.html`, `seller-intake.html`, `build.html`, `broker.html`, `lane.html`, `refer.html`, `site/index.html`, `site/contact/index.html` | Since Dec 2026 this holds Supabase's new **publishable** key (`sb_publishable_...`), replacing the classic anon JWT before Supabase retires classic keys. Public by design: RLS gates what it can do. Rotate in Project Settings, API Keys, then replace it in all of the files listed. |
 | `VAPID_PUBLIC_KEY` | `config.js` | Web Push public key (87-char base64url P-256). Browsers need this to subscribe to push. Pairs with the private key kept in Supabase secrets (see below). |
 
 ## Supabase Edge Function secrets (set via Dashboard → Project Settings → Edge Functions → Secrets)

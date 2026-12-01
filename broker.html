@@ -275,7 +275,7 @@
 <script>
 const db = supabase.createClient(
   'https://bxwmbrdndsetjwcexwpc.supabase.co',
-  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ4d21icmRuZHNldGp3Y2V4d3BjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQ5OTgzOTgsImV4cCI6MjA5MDU3NDM5OH0.zHSYjhbbZqG4Bx76Jyrjpak2mwPrkQKk42ZOBkhYkzc',
+  'sb_publishable_hzuCtTfp-IFPNbsIpX0DqQ_LlAWzn3U',
   { auth: { storageKey: 'financing-lane-auth' } }   // own session, separate from Maxwell's CRM login
 );
 let ME = null;      // the broker's agents row
@@ -286,7 +286,7 @@ let COMPOSE_REF = null;
 // Web Push — same public VAPID key + edge function as the main app (public values).
 const VAPID_PUBLIC_KEY = 'BH3dmIs9gHMMlzYgzzzQ5nDjpHpJmo7mNmM3UBY5hUbAQyiWItJDsJuXqUVQzJCEWITyHpf289ayNt-q5-xV0-I';
 const PUSH_FUNCTION_URL = 'https://bxwmbrdndsetjwcexwpc.supabase.co/functions/v1/send-push';
-const BROKER_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ4d21icmRuZHNldGp3Y2V4d3BjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQ5OTgzOTgsImV4cCI6MjA5MDU3NDM5OH0.zHSYjhbbZqG4Bx76Jyrjpak2mwPrkQKk42ZOBkhYkzc';
+const BROKER_ANON_KEY = 'sb_publishable_hzuCtTfp-IFPNbsIpX0DqQ_LlAWzn3U';
 // "What's new" — bump the version and edit the list on each release. Broker-facing
 // only; never reference Maxwell's internal features here.
 const WHATSNEW_VERSION = '2026-07-22';
