@@ -2947,6 +2947,7 @@ const Commission = {
     const banner = document.getElementById('comm-net-display');
     if (banner) banner.textContent = Commission.money(netEarnings);
     Commission.renderBreakdown(active, { totalVolume, grossComm, hst, beforeBrokerage, brokerFees, netEarnings, capKept });
+    if (typeof TaxSetAside !== 'undefined') TaxSetAside.render(active);
 
     document.getElementById('commissions-summary').innerHTML = `
       <div class="stat2"><div class="stat2-lbl">Total Volume Sold</div><div class="stat2-num" style="font-size:18px;">${App.fmtMoney(totalVolume)}</div></div>
@@ -3048,7 +3049,7 @@ const Commission = {
       ${row('<strong>Your net</strong>', Commission.money(t.netEarnings), { strong: true, big: true, rule: true, color: 'var(--green)', sub: `You keep ${pct(keepPct)} of what was invoiced` })}
 
       <div style="font-size:11px;color:var(--text3);margin-top:10px;line-height:1.5;">
-        Net still has HST in it, that portion is the CRA's. Set aside ${Commission.money(t.hst)} and your own income tax.
+        Net still has HST in it, that portion is the CRA's. What to set aside this year, tax and HST, is at the top of this screen.
       </div>
 
       ${yearKeys.length ? `
@@ -3117,14 +3118,14 @@ const Commission = {
     }
     el.innerHTML = `${header}
       <div class="card2" style="padding:0;overflow:hidden;overflow-x:auto;">
-        <table style="width:100%;border-collapse:collapse;min-width:1360px;table-layout:fixed;">
+        <table style="width:100%;border-collapse:collapse;min-width:1382px;table-layout:fixed;">
           <colgroup>
             <col style="width:78px"><col style="width:166px"><col style="width:74px"><col>
-            <col style="width:100px"><col style="width:100px"><col style="width:108px"><col style="width:120px">
+            <col style="width:100px"><col style="width:100px"><col style="width:130px"><col style="width:120px">
             <col style="width:118px"><col style="width:76px"><col style="width:116px"><col style="width:104px">
           </colgroup>
           <thead><tr style="border-bottom:2px solid var(--border);background:var(--bg);">
-            ${th('Deal ID')}${th('Client')}${th('Side','center')}${th('Property')}${th('Price','right')}${th('Gross','right')}${th('HST','right')}${th('Fee','right')}${th('Into account','right')}${th('Date')}${th('Status','center')}<th style="padding:10px 8px;"></th>
+            ${th('Deal ID')}${th('Client')}${th('Side','center')}${th('Property')}${th('Price','right')}${th('Gross','right')}${th('HST to set aside','right')}${th('Fee','right')}${th('Into account','right')}${th('Date')}${th('Status','center')}<th style="padding:10px 8px;"></th>
           </tr></thead>
           <tbody>${list.map(c => {
             const status = Commission.statusFrom(c);
