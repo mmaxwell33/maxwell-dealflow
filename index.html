@@ -32,7 +32,7 @@
   <link rel="apple-touch-icon" sizes="152x152" href="icons/icon-152-v3.png">
   <link rel="apple-touch-icon" sizes="167x167" href="icons/icon-167-v3.png">
 
-  <link rel="stylesheet" href="css/app.css?v=7">
+  <link rel="stylesheet" href="css/app.css?v=8">
 
   <!-- SCRIPTS (PR #11) — moved to <head> with defer so the preload scanner
        starts downloads in parallel with the HTML parse. Execution still
@@ -51,6 +51,7 @@
   <script defer src="js/taxsetaside.js"></script>
   <script defer src="js/offerprep.js"></script>
   <script defer src="js/offerflow.js"></script>
+  <script defer src="js/expenses.js"></script>
   <script defer src="js/offers.js"></script>
   <script defer src="js/listings.js"></script>
   <script defer src="js/showings.js"></script>
@@ -710,6 +711,12 @@
 
     <!-- COMMISSIONS SCREEN -->
     <div id="screen-commissions" class="screen" style="padding:16px;">
+      <!-- Earnings | Expenses (js/expenses.js). Earnings is everything below. -->
+      <div id="comm-tabs" class="op-row" style="margin:0 0 12px;">
+        <button type="button" class="op-chip on" data-tab="earnings" onclick="Expenses.showTab('earnings')">Earnings</button>
+        <button type="button" class="op-chip" data-tab="expenses" onclick="Expenses.showTab('expenses')">Expenses</button>
+      </div>
+      <div id="comm-expenses" style="display:none;"></div>
       <div id="comm-banner" style="background:linear-gradient(135deg,#0F172A,#1E293B);border-radius:14px;padding:28px;text-align:center;margin-bottom:16px;">
         <div id="comm-net-display" style="font-size:36px;font-weight:900;color:#fff;line-height:1;">$0</div>
         <div style="color:rgba(255,255,255,0.85);font-size:13px;margin-top:6px;letter-spacing:0.5px;text-transform:uppercase;">Total Net Earnings</div>

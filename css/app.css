@@ -2068,3 +2068,16 @@ body.theme-light .cm-seg, body.theme-light .cm-sfgroup { --seg-on: var(--card); 
   .ofp-row { grid-template-columns:1fr auto; }
   .ofp-l { grid-column:1 / -1; }
 }
+
+/* ── Expenses tab on Commissions (js/expenses.js) ────────────────────────── */
+.exp-totals { display:grid; gap:4px; margin-top:10px; }
+.exp-totals > div { display:flex; justify-content:space-between; gap:10px; font-size:13px; color:var(--text2); padding:3px 0; }
+.exp-totals strong { color:var(--text1); }
+.exp-totals .exp-total { border-top:1px solid var(--border); margin-top:4px; padding-top:7px; font-weight:800; color:var(--text1); }
+.exp-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.exp-card { border:1px solid var(--border); border-radius:10px; padding:10px 12px; margin-bottom:8px; background:var(--card); }
+.exp-top { display:flex; justify-content:space-between; gap:10px; font-size:14px; color:var(--text1); }
+.exp-row { display:flex; gap:8px; align-items:center; margin-top:8px; flex-wrap:wrap; }
+.exp-cat { width:auto; min-width:150px; padding:6px 30px 6px 10px; font-size:12.5px; }
+.exp-logged { display:grid; grid-template-columns:1fr auto auto auto; gap:8px; align-items:center; padding:8px 0; border-top:1px solid var(--border); font-size:13px; }
+@media (max-width: 480px) { .exp-logged { grid-template-columns:1fr auto; } }
