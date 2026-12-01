@@ -43,3 +43,22 @@ verify_jwt = false
 verify_jwt = false
 [functions.notify-lead]
 verify_jwt = false
+
+# ── Before retiring the legacy JWT secret (Dec 2026) ───────────────────────
+# Supabase warns that rotating JWT signing keys can break functions that keep
+# verify_jwt on. These six check the signed-in user themselves through
+# Supabase Auth (getUser), which understands the new signing keys:
+#   claude-chat, fetch-inbox / scan-receipts (Gmail owner only),
+#   broadcast-update (founder only), invite-agent, geocode (since Dec 2026)
+[functions.claude-chat]
+verify_jwt = false
+[functions.fetch-inbox]
+verify_jwt = false
+[functions.scan-receipts]
+verify_jwt = false
+[functions.broadcast-update]
+verify_jwt = false
+[functions.invite-agent]
+verify_jwt = false
+[functions.geocode]
+verify_jwt = false

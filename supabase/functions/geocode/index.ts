@@ -20,6 +20,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { publicKey } from '../_shared/keys.ts';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -32,13 +34,19 @@ serve(async (req) => {
     return new Response('ok', { headers: cors });
   }
 
-  // Require an authenticated session so we don't expose the MapTiler quota
-  // to unauthenticated callers. Any Supabase session token is acceptable —
-  // we just want a "this came from someone in our app" signal.
+  // Require a real signed-in DealFlow user, confirmed by Supabase Auth, so the
+  // MapTiler quota is not open to anyone holding the public page key. (It used
+  // to accept any "Bearer ..." header and relied on the gateway's verify_jwt,
+  // which is now off: see supabase/config.toml.)
   const auth = req.headers.get('Authorization') || '';
   if (!auth.startsWith('Bearer ')) {
     return json({ error: 'Authentication required' }, 401);
   }
+  const userClient = createClient(Deno.env.get('SUPABASE_URL') ?? '', publicKey(), {
+    global: { headers: { Authorization: auth } },
+  });
+  const { data: { user } } = await userClient.auth.getUser();
+  if (!user) return json({ error: 'Sign in to DealFlow first' }, 401);
 
   const key = Deno.env.get('MAPTILER_KEY');
   if (!key) {
