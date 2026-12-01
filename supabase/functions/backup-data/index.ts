@@ -17,6 +17,7 @@
 //   SUPABASE_SERVICE_ROLE_KEY — used to bypass RLS while reading everything to back up
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
+import { secretKey } from '../_shared/keys.ts';
 import { requireScheduler } from '../_shared/scheduler-only.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
@@ -35,7 +36,7 @@ serve(async (req) => {
 
   try {
     const SUPABASE_URL    = Deno.env.get('SUPABASE_URL') || '';
-    const SERVICE_KEY     = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
+    const SERVICE_KEY     = secretKey() || '';
     const GMAIL_USER      = Deno.env.get('GMAIL_USER');
     const AGENT_EMAIL     = Deno.env.get('AGENT_EMAIL') || GMAIL_USER;
     const CLIENT_ID       = Deno.env.get('GMAIL_CLIENT_ID');

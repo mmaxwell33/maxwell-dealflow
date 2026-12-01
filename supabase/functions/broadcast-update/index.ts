@@ -20,6 +20,7 @@
 // Required migration: 086_product_updates.sql
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
+import { publicKey, secretKey } from '../_shared/keys.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 const cors = {
@@ -37,8 +38,8 @@ serve(async (req) => {
     if (!authHeader.startsWith('Bearer ')) return json({ error: 'Missing bearer token' }, 401);
 
     const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
-    const anonKey      = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
-    const serviceKey   = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+    const anonKey      = publicKey() ?? '';
+    const serviceKey   = secretKey() ?? '';
     if (!supabaseUrl || !anonKey || !serviceKey) return json({ error: 'Auth context not configured' }, 500);
 
     // Identify the caller from their OWN token — never trust a posted agent id.

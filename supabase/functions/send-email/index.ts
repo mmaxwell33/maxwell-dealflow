@@ -17,6 +17,7 @@
 //   /refined/security/migrations/017_email_rate_limit.sql
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
+import { hasServiceKey, publicKey, secretKey } from '../_shared/keys.ts';
 import { encode as base64Encode } from 'https://deno.land/std@0.168.0/encoding/base64.ts';
 import { encode as base64UrlEncode } from 'https://deno.land/std@0.168.0/encoding/base64url.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
@@ -223,17 +224,18 @@ serve(async (req) => {
   try {
     // ── Auth: identify the calling agent ────────────────────────────────────
     const authHeader = req.headers.get('Authorization') || '';
-    if (!authHeader.startsWith('Bearer ')) {
+    // A service key may arrive in either header (new secret keys go in apikey)
+    const isSystemCall = hasServiceKey(req);
+    if (!authHeader.startsWith('Bearer ') && !isSystemCall) {
       return json({ error: 'Missing bearer token' }, 401);
     }
     const supabaseUrl  = Deno.env.get('SUPABASE_URL')!;
-    const anonKey      = Deno.env.get('SUPABASE_ANON_KEY')!;
-    const serviceKey   = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+    const anonKey      = publicKey();
+    const serviceKey   = secretKey();
 
-    // System call shortcut: a Bearer <service_role> token means an internal
-    // edge function (e.g. daily-briefing, daily-automation) is calling.
+    // System call shortcut (isSystemCall above): a service key, classic or
+    // new, means an internal edge function (e.g. daily-briefing) is calling.
     // Skip user lookup + per-agent rate limit for those.
-    const isSystemCall = authHeader === `Bearer ${serviceKey}`;
 
     let userId: string | null = null;
     if (!isSystemCall) {

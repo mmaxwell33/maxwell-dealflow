@@ -15,6 +15,7 @@
 // copied into the PRIVATE receipts bucket under his own folder.
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
+import { secretKey } from '../_shared/keys.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { requireGmailOwner } from '../_shared/gmail-owner.ts';
 import { searchQuery, toExpenseRow, READ_SCHEMA, MAX_MESSAGES } from './receiptrules.js';
@@ -73,7 +74,7 @@ serve(async (req) => {
   if (!CLIENT_ID || !CLIENT_SECRET || !REFRESH_TOKEN) return json({ error: 'Gmail is not connected on the server' }, 500);
   if (!ANTHROPIC) return json({ error: 'The receipt reader is not set up on the server' }, 500);
 
-  const admin = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '');
+  const admin = createClient(Deno.env.get('SUPABASE_URL') ?? '', secretKey() ?? '');
 
   try {
     const tokenRes = await fetch('https://oauth2.googleapis.com/token', {

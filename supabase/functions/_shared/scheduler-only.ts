@@ -18,6 +18,8 @@
 // Returns a 401 Response to send back, or null when the caller is allowed.
 // A browser preflight (OPTIONS) is always allowed so System Health can ping.
 
+import { callerToken, hasServiceKey, serviceHeaders } from './keys.ts';
+
 const allowed = new Set<string>();
 
 function roleOf(token: string): string {
@@ -37,9 +39,10 @@ function refuse(): Response {
 
 export async function requireScheduler(req: Request): Promise<Response | null> {
   if (req.method === 'OPTIONS') return null;
-  const token = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '').trim();
+  // Classic keys arrive as Authorization: Bearer; new secret keys in apikey
+  const token = callerToken(req);
   if (!token) return refuse();
-  if (allowed.has(token)) return null;
+  if (allowed.has(token) || hasServiceKey(req)) return null;
   // Quick no for anything that does not even claim to be a service key
   // (the anon key says role 'anon'). New-style sb_secret keys are not JWTs,
   // so they skip this and go straight to Auth.
@@ -47,7 +50,7 @@ export async function requireScheduler(req: Request): Promise<Response | null> {
   try {
     const url = Deno.env.get('SUPABASE_URL') ?? '';
     const res = await fetch(`${url}/auth/v1/admin/users?page=1&per_page=1`, {
-      headers: { apikey: token, Authorization: `Bearer ${token}` },
+      headers: serviceHeaders(token),
     });
     await res.body?.cancel();
     if (res.ok) { allowed.add(token); return null; }

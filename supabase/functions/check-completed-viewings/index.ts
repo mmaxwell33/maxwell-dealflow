@@ -26,6 +26,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
+import { secretKey } from '../_shared/keys.ts';
 import { requireScheduler } from '../_shared/scheduler-only.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { completionState, fmtTime12, nlToday } from './viewingtime.js';
@@ -64,7 +65,7 @@ serve(async (req) => {
   }
 
   const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
-  const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+  const SERVICE_ROLE = secretKey();
 
   const supabase = createClient(SUPABASE_URL, SERVICE_ROLE);
   const now = new Date();

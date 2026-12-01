@@ -18,6 +18,7 @@
 //   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY  — built-in
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
+import { secretKey } from '../_shared/keys.ts';
 import { requireScheduler } from '../_shared/scheduler-only.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
@@ -389,7 +390,7 @@ serve(async (req) => {
 
   try {
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
-    const serviceKey  = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+    const serviceKey  = secretKey();
     const openaiKey    = Deno.env.get('OPENAI_API_KEY');
 
     if (!openaiKey)    return json({ error: 'OPENAI_API_KEY missing'    }, 500);

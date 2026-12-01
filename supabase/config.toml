@@ -8,3 +8,38 @@
 # query string, so it cannot be used as an open redirect.
 [functions.track-click]
 verify_jwt = false
+
+# ── New API keys (sb_publishable_ / sb_secret_) are not JWTs ───────────────
+# Supabase's built-in verify_jwt check only understands the classic JWT keys,
+# so it is turned off ONLY for functions that check their caller themselves
+# and will receive the new keys:
+#   - the 8 scheduled jobs: _shared/scheduler-only.ts (service key confirmed
+#     with Supabase Auth); the scheduler sends the secret key from Vault
+#   - send-push / send-email: accept a service key (either header) from other
+#     functions, otherwise require a signed-in user (getUser)
+#   - notify-lead: the public website contact form (honeypot + per-IP limit);
+#     it was already deployed with --no-verify-jwt
+# Every other function keeps verify_jwt = true (the default): the app calls
+# them with the signed-in user's token, which is still a JWT.
+[functions.daily-automation]
+verify_jwt = false
+[functions.morning-briefing]
+verify_jwt = false
+[functions.daily-briefing]
+verify_jwt = false
+[functions.backup-data]
+verify_jwt = false
+[functions.send-scheduled]
+verify_jwt = false
+[functions.check-completed-viewings]
+verify_jwt = false
+[functions.broker-reminders]
+verify_jwt = false
+[functions.check-followups]
+verify_jwt = false
+[functions.send-push]
+verify_jwt = false
+[functions.send-email]
+verify_jwt = false
+[functions.notify-lead]
+verify_jwt = false

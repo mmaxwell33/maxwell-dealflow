@@ -19,6 +19,7 @@
  */
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
+import { secretKey } from '../_shared/keys.ts';
 import { requireScheduler } from '../_shared/scheduler-only.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
@@ -370,7 +371,7 @@ serve(async (req) => {
   }
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
-  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+  const serviceKey = secretKey();
 
   if (!supabaseUrl || !serviceKey) {
     return new Response(
@@ -460,7 +461,7 @@ serve(async (req) => {
             .select('endpoint, p256dh, auth').eq('agent_id', deal.agent_id);
           if (subs?.length) {
             const fnUrl = Deno.env.get('SUPABASE_URL') ?? '';
-            const svc   = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+            const svc   = secretKey() ?? '';
             await fetch(`${fnUrl}/functions/v1/send-push`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${svc}`, apikey: svc },

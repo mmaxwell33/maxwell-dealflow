@@ -15,6 +15,7 @@
  */
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
+import { secretKey } from '../_shared/keys.ts';
 import { requireScheduler } from '../_shared/scheduler-only.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { encode as base64Encode } from 'https://deno.land/std@0.168.0/encoding/base64.ts';
@@ -160,7 +161,7 @@ serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
-  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+  const serviceKey = secretKey();
   const gmailRefreshToken = Deno.env.get('GMAIL_REFRESH_TOKEN')!;
   const gmailClientId = Deno.env.get('GMAIL_CLIENT_ID')!;
   const gmailClientSecret = Deno.env.get('GMAIL_CLIENT_SECRET')!;

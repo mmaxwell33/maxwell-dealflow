@@ -10,6 +10,7 @@
 // connection; until then only the founder gets through.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { publicKey, secretKey } from './keys.ts';
 
 export type OwnerCheck =
   | { ok: true; userId: string }
@@ -20,8 +21,8 @@ export async function requireGmailOwner(req: Request): Promise<OwnerCheck> {
   if (!authHeader.startsWith('Bearer ')) return { ok: false, status: 401, error: 'Sign in to DealFlow first' };
 
   const url = Deno.env.get('SUPABASE_URL') ?? '';
-  const anon = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
-  const service = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+  const anon = publicKey();
+  const service = secretKey();
 
   // The anon key is a valid JWT but not a person: getUser() returns no user.
   const userClient = createClient(url, anon, { global: { headers: { Authorization: authHeader } } });

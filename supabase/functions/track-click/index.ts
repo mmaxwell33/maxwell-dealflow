@@ -9,6 +9,7 @@
 // Required migration: 085_email_link_clicks.sql
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
+import { secretKey } from '../_shared/keys.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 const FALLBACK = 'https://maxwellmidodzi.com';
@@ -24,7 +25,7 @@ serve(async (req) => {
 
     const db = createClient(
       Deno.env.get('SUPABASE_URL')!,
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
+      secretKey(),
       { auth: { persistSession: false } }
     );
 

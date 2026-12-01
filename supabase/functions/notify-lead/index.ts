@@ -15,6 +15,7 @@
 //  the Gmail secrets are the same ones send-email already uses.)
 // ─────────────────────────────────────────────────────────────────────────
 
+import { secretKey } from '../_shared/keys.ts';
 const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -67,7 +68,7 @@ Deno.serve(async (req: Request) => {
   if (!name || !email || !message) return json({ ok: true });
 
   const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
-  const SERVICE_KEY  = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+  const SERVICE_KEY  = secretKey();
   const NOTIFY_TO    = Deno.env.get('AGENT_NOTIFY_EMAIL')
                     || Deno.env.get('GMAIL_USER')
                     || 'Maxwell.Midodzi@exprealty.com';

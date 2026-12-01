@@ -1,4 +1,5 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
+import { hasServiceKey, publicKey } from '../_shared/keys.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 /**
@@ -217,14 +218,14 @@ serve(async (req) => {
     // session JWT (sent by App.sendWebPush in js/app.js) OR the Supabase
     // service-role key (for internal callers like daily-automation crons).
     const authHeader   = req.headers.get('Authorization') || '';
-    if (!authHeader.startsWith('Bearer ')) {
+    // A service key may arrive in either header (new secret keys go in apikey)
+    const isSystemCall = hasServiceKey(req);
+    if (!authHeader.startsWith('Bearer ') && !isSystemCall) {
       return new Response(JSON.stringify({ error: 'Missing bearer token' }),
         { status: 401, headers: { ...cors, 'Content-Type': 'application/json' } });
     }
     const supabaseUrl  = Deno.env.get('SUPABASE_URL') ?? '';
-    const anonKey      = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
-    const serviceKey   = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
-    const isSystemCall = !!serviceKey && authHeader === `Bearer ${serviceKey}`;
+    const anonKey      = publicKey();
     if (!isSystemCall) {
       if (!supabaseUrl || !anonKey) {
         return new Response(JSON.stringify({ error: 'Auth context not configured' }),
