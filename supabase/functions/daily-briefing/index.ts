@@ -381,7 +381,7 @@ If you generate fewer than 22 turns or fewer than 1500 total words, the response
 
 serve(async (req) => {
   // Only the database scheduler may run this (migration 136, _shared/scheduler-only.ts)
-  const denied = requireScheduler(req);
+  const denied = await requireScheduler(req);
   if (denied) return denied;
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });

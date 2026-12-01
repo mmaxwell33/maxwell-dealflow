@@ -5,27 +5,52 @@
 //
 // The schedules (migration 136) send the project's service key, read at run
 // time from Supabase Vault ('dealflow_service_key'). The public anon key in
-// config.js is NOT accepted any more: before this, anyone holding it could
-// trigger these jobs (and daily-briefing returned the finance snapshot).
+// config.js is NOT accepted: before this, anyone holding it could trigger
+// these jobs (and daily-briefing returned the finance snapshot).
+//
+// How the key is checked: rather than comparing it with one copy of the
+// service key (the project has both classic and new keys, and the copy given
+// to functions need not be the one in Vault), the function asks Supabase Auth
+// itself. Only a genuine service key may list users through the admin API,
+// so a 200 there proves it; the anon key or anything else gets 401/403.
+// The answer is remembered for the life of the function instance.
 //
 // Returns a 401 Response to send back, or null when the caller is allowed.
 // A browser preflight (OPTIONS) is always allowed so System Health can ping.
 
-function sameString(a: string, b: string): boolean {
-  // Compares every character, so the time taken does not hint at the key
-  let diff = a.length ^ b.length;
-  const n = Math.max(a.length, b.length);
-  for (let i = 0; i < n; i++) diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
-  return diff === 0;
+const allowed = new Set<string>();
+
+function roleOf(token: string): string {
+  try {
+    const part = token.split('.')[1] || '';
+    const json = atob(part.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((part.length + 3) % 4));
+    return JSON.parse(json).role || '';
+  } catch { return ''; }
 }
 
-export function requireScheduler(req: Request): Response | null {
-  if (req.method === 'OPTIONS') return null;
-  const got = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '').trim();
-  const want = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
-  if (want && got && sameString(got, want)) return null;
+function refuse(): Response {
   return new Response(JSON.stringify({ error: 'Only the DealFlow scheduler can run this' }), {
     status: 401,
     headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
   });
+}
+
+export async function requireScheduler(req: Request): Promise<Response | null> {
+  if (req.method === 'OPTIONS') return null;
+  const token = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '').trim();
+  if (!token) return refuse();
+  if (allowed.has(token)) return null;
+  // Quick no for anything that does not even claim to be a service key
+  // (the anon key says role 'anon'). New-style sb_secret keys are not JWTs,
+  // so they skip this and go straight to Auth.
+  if (token.startsWith('eyJ') && roleOf(token) !== 'service_role') return refuse();
+  try {
+    const url = Deno.env.get('SUPABASE_URL') ?? '';
+    const res = await fetch(`${url}/auth/v1/admin/users?page=1&per_page=1`, {
+      headers: { apikey: token, Authorization: `Bearer ${token}` },
+    });
+    await res.body?.cancel();
+    if (res.ok) { allowed.add(token); return null; }
+  } catch { /* fall through: refuse */ }
+  return refuse();
 }

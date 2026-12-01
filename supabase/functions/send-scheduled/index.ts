@@ -32,7 +32,7 @@ interface Attachment { filename: string; mime_type: string; data?: string; path?
 
 serve(async (req) => {
   // Only the database scheduler may run this (migration 136, _shared/scheduler-only.ts)
-  const denied = requireScheduler(req);
+  const denied = await requireScheduler(req);
   if (denied) return denied;
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
 

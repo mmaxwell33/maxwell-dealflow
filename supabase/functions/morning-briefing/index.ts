@@ -149,7 +149,7 @@ function qpEncode(input: string): string {
 
 serve(async (req) => {
   // Only the database scheduler may run this (migration 136, _shared/scheduler-only.ts)
-  const denied = requireScheduler(req);
+  const denied = await requireScheduler(req);
   if (denied) return denied;
   const corsHeaders = {
     'Access-Control-Allow-Origin': '*',
