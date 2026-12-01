@@ -265,13 +265,16 @@ const MLSDrop = {
         return;
       }
 
-      MLSDrop.fill(parsed);
+      // _fill: the Record Offer form (js/offerprep.js) borrows the reader and
+      // takes the result itself. Unset, it fills the viewing form as always.
+      if (MLSDrop._fill) { const f = MLSDrop._fill; MLSDrop._fill = null; f(parsed); }
+      else MLSDrop.fill(parsed);
       MLSDrop._file = file;
       MLSDrop._read = true;
 
       const flags = MLSDrop.audit(parsed);
       MLSDrop.note(
-        `✅ Read from <strong>${MLSDrop.esc(file.name)}</strong>. Check the highlighted fields against the sheet before you book. Nothing is saved until you do.` +
+        `✅ Read from <strong>${MLSDrop.esc(file.name)}</strong>. Check the highlighted fields against the sheet before you save. Nothing is saved until you do.` +
         (flags.length
           ? `<div style="margin-top:9px;padding-top:9px;border-top:1px solid rgba(255,255,255,0.12);">
                <strong>Worth a second look:</strong> ${flags.map(f => MLSDrop.esc(f)).join('; ')}.
@@ -494,6 +497,7 @@ const MLSDrop = {
   // Reset between openings of the form, so a sheet read for one booking never
   // gets attached to the next one.
   reset() {
+    MLSDrop._fill = null;
     MLSDrop._file = null;
     MLSDrop._read = false;
     MLSDrop._busy = false;

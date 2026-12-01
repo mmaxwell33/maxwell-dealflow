@@ -1068,7 +1068,7 @@ const App = {
     if (tab === 'agentportal') AgentPortal.load();
     if (tab === 'cleanup') Cleanup.init();
     if (tab === 'system') SystemTools.load();
-    if (tab === 'settings') { Settings.load(); if (typeof DealDates !== 'undefined') DealDates.renderSettings(); }
+    if (tab === 'settings') { Settings.load(); if (typeof DealDates !== 'undefined') DealDates.renderSettings(); if (typeof OfferPrep !== 'undefined') OfferPrep.renderSettings(); }
     if (tab === 'calendar') Calendar.load();
     if (tab === 'mileage') Mileage.load();
     if (tab === 'broadcast') Broadcast.load();

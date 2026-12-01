@@ -482,6 +482,7 @@ const Viewings = {
       address: v.property_address || '',
       mls: v.mls_number || '',
       listPrice: v.list_price || '',
+      propertyType: v.property_type || '',
     };
   },
 

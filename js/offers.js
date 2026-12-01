@@ -133,7 +133,10 @@ const Offers = {
   },
 
   _showForm(clientId, clientName, seed = null) {
-    const today = new Date().toISOString().slice(0,10);
+    // Local date, not UTC: after 8:30 pm in St. John's, toISOString() is
+    // already tomorrow, which made the offer date default a day ahead.
+    const _n = new Date();
+    const today = `${_n.getFullYear()}-${String(_n.getMonth() + 1).padStart(2, '0')}-${String(_n.getDate()).padStart(2, '0')}`;
     // App.esc, NOT App.escAttr. escAttr escapes for a JavaScript string and
     // backslashes the apostrophe, which would put "St. John\'s NL" in the box
     // on most addresses in this city. This is an HTML attribute.
@@ -149,7 +152,7 @@ const Offers = {
       return `<option value="${c.id}" ${c.id===clientId?'selected':''}>${c.full_name}${tag}</option>`;
     }).join('');
     App.openModal(`
-      <div class="modal-title">Submit Offer</div>
+      <div class="modal-title">Record Offer</div>
       <div class="form-group">
         <label class="form-label">Client *</label>
         <select class="form-input form-select" id="of-client">
@@ -190,15 +193,9 @@ const Offers = {
           </select>
         </div>
       </div>
-      <div class="form-group">
-        <label class="form-label">Conditions (if any)</label>
-        <textarea class="form-input" id="of-conditions" rows="2" placeholder="Financing, inspection..."></textarea>
-      </div>
-      <div class="form-group">
-        <label class="form-label">🏡 Sale of their own home, condition date <span style="color:var(--text2);font-weight:400;">(Schedule A, optional)</span></label>
-        <input class="form-input" id="of-sale-date" type="date">
-        <div style="font-size:11px;color:var(--text2);margin-top:4px;">Only if this offer depends on them selling first. You will be asked whether it sold firm when this date arrives.</div>
-      </div>
+      <!-- Offer terms check-off (js/offerprep.js). Replaces the old free-text
+           Conditions box and the Sale-of-home date: both now come from chips. -->
+      <div id="of-terms" class="op-wrap"></div>
       <div class="form-group">
         <label class="form-label">Notes</label>
         <textarea class="form-input" id="of-notes" rows="2" placeholder="Agent notes..."></textarea>
@@ -219,9 +216,10 @@ const Offers = {
         </div>
       </div>
       <div style="font-size:11px;color:var(--text2);margin-bottom:8px;">📁 Attached files are saved to this client's folder.</div>
-      <button class="btn btn-primary btn-block" onclick="Offers.save()">Submit Offer</button>
+      <button class="btn btn-primary btn-block" onclick="Offers.save()">Save Offer</button>
       <div id="of-status-msg" style="text-align:center;margin-top:8px;font-size:13px;"></div>
     `);
+    if (typeof OfferPrep !== 'undefined') OfferPrep.mount({ isNewBuild: seed?.propertyType === 'new_build' }, clientId);
   },
 
   async save() {
@@ -253,18 +251,20 @@ const Offers = {
 
     const status = document.getElementById('of-status').value;
     const statusEl = document.getElementById('of-status-msg');
-    statusEl.textContent = 'Submitting...';
+    statusEl.textContent = 'Saving...';
 
     const offerId = 'OFFER-' + Date.now();
     // Sale-of-property date (migration 113) is only sent when filled in, so an
     // offer without one still saves before that migration is run.
-    const saleDate = document.getElementById('of-sale-date')?.value || null;
-    let conditionsText = document.getElementById('of-conditions').value.trim();
-    if (saleDate && !/sale/i.test(conditionsText)) {
-      conditionsText = [conditionsText, "Sale of buyer's property"].filter(Boolean).join(', ');
-    }
-    const { data, error } = await db.from('offers').insert({
+    // Offer terms from the check-off block (js/offerprep.js). The conditions
+    // text and the sale date are built from the chips so older screens and
+    // emails that read them keep working.
+    const terms = (typeof OfferPrep !== 'undefined' && OfferPrep._terms) ? OfferPrep.collect() : null;
+    const saleDate = terms && terms.sale_of_property ? (terms.sale_date || null) : null;
+    const conditionsText = terms ? OfferPrep.conditionsText(terms) : '';
+    const offerRow = {
       ...(saleDate ? { sale_condition_date: saleDate } : {}),
+      ...(terms ? { offer_terms: terms, property_type: terms.is_new_build ? 'new_build' : 'existing_home' } : {}),
       offer_id: offerId,
       agent_id: currentAgent.id,
       client_id: clientId,
@@ -278,7 +278,13 @@ const Offers = {
       agent_notes: document.getElementById('of-notes').value.trim(),
       seller_response_due: document.getElementById('of-response-due')?.value ? new Date(document.getElementById('of-response-due').value).toISOString() : null,
       followup_notified: false
-    }).select().single();
+    };
+    let { data, error } = await db.from('offers').insert(offerRow).select().single();
+    // Migration 132 not run yet: save the offer without its terms rather than lose it.
+    if (error && /offer_terms/.test(error.message || '')) {
+      delete offerRow.offer_terms;
+      ({ data, error } = await db.from('offers').insert(offerRow).select().single());
+    }
 
     if (error) { statusEl.style.color='var(--red)'; statusEl.textContent = error.message; return; }
 

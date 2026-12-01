@@ -32,7 +32,7 @@
   <link rel="apple-touch-icon" sizes="152x152" href="icons/icon-152-v3.png">
   <link rel="apple-touch-icon" sizes="167x167" href="icons/icon-167-v3.png">
 
-  <link rel="stylesheet" href="css/app.css?v=5">
+  <link rel="stylesheet" href="css/app.css?v=6">
 
   <!-- SCRIPTS (PR #11) — moved to <head> with defer so the preload scanner
        starts downloads in parallel with the HTML parse. Execution still
@@ -49,6 +49,7 @@
   <script defer src="js/dealchecklist.js"></script>
   <script defer src="js/dealroom.js"></script>
   <script defer src="js/taxsetaside.js"></script>
+  <script defer src="js/offerprep.js"></script>
   <script defer src="js/offers.js"></script>
   <script defer src="js/listings.js"></script>
   <script defer src="js/showings.js"></script>
@@ -454,7 +455,7 @@
         </div>
         <div class="quick-action qa-purple" onclick="Offers.openAdd()">
           <div class="qa-icon">📄</div>
-          <div class="qa-label">Submit Offer</div>
+          <div class="qa-label">Record Offer</div>
           <div class="qa-sub">Track an offer</div>
         </div>
         <div class="quick-action qa-ai" onclick="App.toggleAI()">
@@ -1708,6 +1709,9 @@
         <!-- ── DEAL DATE DEFAULTS (drawn by js/dealdates.js) ─────────────── -->
         <div id="settings-deal-dates" class="settings-card" style="margin-top:16px;"></div>
 
+        <!-- ── OFFER CLAUSES (drawn by js/offerprep.js) ───────────────────── -->
+        <div id="settings-offer-clauses" class="settings-card" style="margin-top:16px;"></div>
+
         <!-- ── MORTGAGE BROKER REFERRAL ──────────────────────────────────── -->
         <div class="settings-card" style="margin-top:16px;">
           <div class="settings-card-title">🏦 Mortgage Broker Referral</div>
@@ -1973,7 +1977,7 @@
     </button>
     <button class="fab-action" onclick="App.closeFab();Offers.openAdd()">
       <span class="fab-action-icon" style="background:#0F172A;">📄</span>
-      <span class="fab-action-label">Submit Offer</span>
+      <span class="fab-action-label">Record Offer</span>
     </button>
     <button class="fab-action" onclick="App.closeFab();App.toggleAI()">
       <span class="fab-action-icon" style="background:#0F172A;">🤖</span>
