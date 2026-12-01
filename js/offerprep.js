@@ -142,6 +142,11 @@ const OfferPrep = {
   _overrides: {},
   _closingTouched: false,
   _coBuyer: null,
+  // Keys still holding a value DealFlow filled in (defaults, the viewing, the
+  // suggested closing). The review screen marks these "filled for you"; a key
+  // leaves the set as soon as Maxwell changes it.
+  _auto: new Set(),
+  _touch(key) { OfferPrep._auto.delete(key); },
 
   esc(s) { return String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); },
 
@@ -151,6 +156,16 @@ const OfferPrep = {
     OfferPrep._terms = OfferPrep.defaultTerms(seed, defaults);
     OfferPrep._overrides = {};
     OfferPrep._closingTouched = false;
+    OfferPrep._auto = new Set(['inspection', 'inspection_days', 'financing', 'financing_days', 'appliances',
+      'survey_rpr', 'walkthrough', 'garbage_bins_stay', 'closing_date', ...(seed && seed.isNewBuild != null ? ['is_new_build'] : [])]);
+    // Form fields carried in from the viewing count as filled for you until edited
+    for (const id of ['of-address', 'of-mls', 'of-listprice']) {
+      const el = document.getElementById(id);
+      if (el && el.value) {
+        el.dataset.auto = '1';
+        el.addEventListener('input', () => { delete el.dataset.auto; el.style.borderColor = ''; el.style.background = ''; }, { once: true });
+      }
+    }
     OfferPrep._clauses = [];
     OfferPrep._coBuyer = null;
     OfferPrep.suggestClosing();
@@ -195,16 +210,19 @@ const OfferPrep = {
   toggle(key) {
     const t = OfferPrep._terms;
     t[key] = !t[key];
+    OfferPrep._touch(key);
     if (['inspection', 'is_new_build'].includes(key)) OfferPrep.suggestClosing();
     OfferPrep.render();
   },
   setType(isNewBuild) {
     OfferPrep._terms.is_new_build = !!isNewBuild;
+    OfferPrep._touch('is_new_build');
     OfferPrep.suggestClosing();
     OfferPrep.render();
   },
   setField(key, value, redraw = false) {
     const t = OfferPrep._terms;
+    OfferPrep._touch(key);
     if (key === 'closing_date') OfferPrep._closingTouched = true;
     if (['inspection_days', 'financing_days'].includes(key)) value = parseInt(value, 10) || undefined;
     t[key] = value === '' ? undefined : value;
@@ -215,6 +233,7 @@ const OfferPrep = {
   toggleAppliance(item) {
     const t = OfferPrep._terms;
     const list = t.appliances || (t.appliances = []);
+    OfferPrep._touch('appliances');
     const i = list.findIndex(a => a.item === item);
     if (i >= 0) list.splice(i, 1); else list.push({ item, count: 1 });
     OfferPrep.render();
@@ -222,6 +241,7 @@ const OfferPrep = {
   stepAppliance(item, delta) {
     const a = (OfferPrep._terms.appliances || []).find(x => x.item === item);
     if (!a) return;
+    OfferPrep._touch('appliances');
     a.count = Math.max(1, Math.min(20, (a.count || 1) + delta));
     OfferPrep.render();
   },
@@ -229,6 +249,7 @@ const OfferPrep = {
     const input = document.getElementById('of-appl-other');
     const name = String(input?.value || '').trim().slice(0, 60);
     if (!name) return;
+    OfferPrep._touch('appliances');
     const list = OfferPrep._terms.appliances || (OfferPrep._terms.appliances = []);
     if (!list.some(a => a.item.toLowerCase() === name.toLowerCase())) list.push({ item: name, count: 1 });
     OfferPrep.render();

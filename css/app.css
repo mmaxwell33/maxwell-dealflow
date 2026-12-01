@@ -2046,3 +2046,25 @@ body.theme-light .cm-seg, body.theme-light .cm-sfgroup { --seg-on: var(--card); 
 .op-clause mark { background:rgba(234,179,8,0.25); color:inherit; border-radius:3px; padding:0 2px; }
 .op-set-row { border:1px solid var(--border); border-radius:10px; padding:10px; margin-top:10px; }
 @media (max-width: 480px) { .op-grid .form-input { padding-left:8px; padding-right:6px; font-size:13px; } }
+
+/* ── Offer review, Prep Sheet, WEBForms/SkySlope block (js/offerflow.js) ── */
+.ofr-row { display:grid; grid-template-columns:130px 1fr; gap:10px; padding:7px 9px; border-radius:8px; font-size:12.5px; border:1px solid transparent; margin-bottom:3px; }
+.ofr-l { color:var(--text2); font-weight:700; }
+.ofr-v { color:var(--text1); word-break:break-word; }
+.ofr-v em { font-style:normal; font-size:10.5px; font-weight:700; color:var(--accent2); margin-left:4px; }
+.ofr-row.auto { background:var(--accent-soft); }
+.ofr-row.red { background:rgba(239,68,68,0.10); border-color:var(--red); }
+.ofr-row.red .ofr-v { color:var(--red); font-weight:700; }
+.ofr-warn { margin-top:10px; padding:9px 11px; border-radius:8px; border:1px solid var(--red); background:rgba(239,68,68,0.08); color:var(--text1); font-size:12.5px; }
+#of-review .btn[disabled] { opacity:0.45; cursor:not-allowed; }
+.ofp-row { display:grid; grid-template-columns:150px 1fr auto; gap:10px; align-items:start; padding:9px 0; border-top:1px solid var(--border); font-size:12.5px; }
+.ofp-l { color:var(--text2); font-weight:700; }
+.ofp-v { color:var(--text1); line-height:1.5; word-break:break-word; }
+.ofd-box { border:1px solid var(--border); border-radius:10px; padding:10px 12px; margin:6px 0 10px; background:var(--bg2); }
+.ofd-title { font-size:12px; font-weight:800; color:var(--text1); margin-bottom:2px; }
+.ofd-grid { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+@media (max-width: 480px) {
+  .ofr-row { grid-template-columns:1fr; gap:2px; }
+  .ofp-row { grid-template-columns:1fr auto; }
+  .ofp-l { grid-column:1 / -1; }
+}

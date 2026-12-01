@@ -8,6 +8,9 @@
 // Rules:
 //   - inspection tasks only when inspection was NOT skipped (offer.inspection_skipped)
 //   - the sale-of-property task only when there is a sale condition date
+//   - walk-through tasks only when the walk-through is not skipped; an
+//     appliance check when appliances are included and a survey / RPR task
+//     when chosen (offer.offer_terms, Step 4)
 //   - dates are local calendar days (YYYY-MM-DD), never shifted through UTC
 
 const DealChecklist = {
@@ -36,6 +39,12 @@ const DealChecklist = {
       ? add(acceptDate, noInspection ? dd.closing_days_no_inspection : dd.closing_days_with_inspection)
       : null;
     const closing = day(o.closing_date) || closingFallback;
+    // Offer terms (js/offerprep.js): tasks only for what was chosen
+    const terms = (o.offer_terms && typeof o.offer_terms === 'object') ? o.offer_terms : {};
+    const noWalkthrough = !!o.walkthrough_skipped;
+    const applianceShown = !terms.is_new_build || !!terms.builder_includes_appliances;
+    const hasAppliances = applianceShown && Array.isArray(terms.appliances) && terms.appliances.length > 0;
+    const walkDue = day(o.walkthrough_date) || closingFallback || add(acceptDate, 28);
 
     return [
       // Legal
@@ -66,8 +75,16 @@ const DealChecklist = {
       { title: 'Remind client to book a moving company', category: 'Moving', due: add(acceptDate, 14) },
       { title: 'Confirm moving date and logistics with client', category: 'Moving', due: add(acceptDate, 28) },
       // Walkthrough & Closing
-      { title: 'Schedule final walkthrough with client', category: 'General', due: day(o.walkthrough_date) || closingFallback || add(acceptDate, 28) },
-      { title: 'Conduct final walkthrough of the property', category: 'General', due: day(o.walkthrough_date) || closingFallback || add(acceptDate, 28) },
+      ...(noWalkthrough ? [] : [
+        { title: 'Schedule final walkthrough with client', category: 'General', due: walkDue },
+        { title: 'Conduct final walkthrough of the property', category: 'General', due: walkDue },
+      ]),
+      ...(hasAppliances ? [
+        { title: 'Check the included appliances are in place', category: 'General', due: noWalkthrough ? (closing || add(acceptDate, 28)) : walkDue },
+      ] : []),
+      ...(terms.survey_rpr ? [
+        { title: 'Confirm the seller has provided the survey and real property report', category: 'Legal', due: closing ? add(closing, -7) : add(acceptDate, 14) },
+      ] : []),
       { title: 'Confirm all conditions have been met and waived', category: 'Legal', due: add(acceptDate, 12) },
       { title: 'Confirm closing costs with lawyer (client must prepare bank draft)', category: 'Legal', due: closing ? add(closing, -3) : add(acceptDate, 25) },
       { title: 'Coordinate key handover with listing agent', category: 'General', due: closing || add(acceptDate, 30) },

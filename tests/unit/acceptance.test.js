@@ -102,6 +102,10 @@ describe('createFromOfferWithDates (current behaviour)', () => {
     const { Pipeline, log } = load();
     await Pipeline.createFromOfferWithDates(offer(), client, dates());
     const [p] = inserts(log, 'pipeline');
+    // Step 4 (deliberate change): acceptance is the LOCAL day it is marked
+    // accepted, no longer the offer date ('2026-11-02' in this sample).
+    const n = new Date();
+    const todayLocal = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
     expect(p).toMatchObject({
       agent_id: AGENT,
       client_id: CLIENT_ID,
@@ -110,7 +114,7 @@ describe('createFromOfferWithDates (current behaviour)', () => {
       property_address: '1 Sample Street',
       mls_number: '1200000',
       offer_amount: 350000,                 // "$350,000" cleaned to a number
-      acceptance_date: '2026-11-02',        // the offer date
+      acceptance_date: todayLocal,          // the day it was marked accepted
       inspection_date: '2026-11-09', inspection_deadline: '2026-11-09',
       financing_date: '2026-11-12',  financing_deadline: '2026-11-12',
       walkthrough_date: '2026-11-30',
@@ -191,5 +195,22 @@ describe('createFromOfferWithDates (current behaviour)', () => {
     expect(inserts(log, 'commissions')).toHaveLength(0);
     expect(inserts(log, 'deal_checklist')).toHaveLength(0);
     expect(notified).toHaveLength(0);
+  });
+});
+
+
+describe('createFromOfferWithDates reads offer_terms (Step 4)', () => {
+  test('deposit amount and due date come from the offer terms', async () => {
+    const { Pipeline, log } = load();
+    await Pipeline.createFromOfferWithDates({ ...offer(), offer_terms: { deposit_amount: 5000, deposit_due: '2026-11-04' } }, client, dates());
+    const [p] = inserts(log, 'pipeline');
+    expect(p).toMatchObject({ deposit_amount: 5000, deposit_due_date: '2026-11-04' });
+  });
+  test('no terms: no deposit fields are sent (old offers unchanged)', async () => {
+    const { Pipeline, log } = load();
+    await Pipeline.createFromOfferWithDates(offer(), client, dates());
+    const [p] = inserts(log, 'pipeline');
+    expect('deposit_amount' in p).toBe(false);
+    expect('deposit_due_date' in p).toBe(false);
   });
 });

@@ -216,7 +216,7 @@ const Offers = {
         </div>
       </div>
       <div style="font-size:11px;color:var(--text2);margin-bottom:8px;">📁 Attached files are saved to this client's folder.</div>
-      <button class="btn btn-primary btn-block" onclick="Offers.save()">Save Offer</button>
+      <button class="btn btn-primary btn-block" onclick="typeof OfferFlow !== 'undefined' ? OfferFlow.review() : Offers.save()">Review</button>
       <div id="of-status-msg" style="text-align:center;margin-top:8px;font-size:13px;"></div>
     `);
     if (typeof OfferPrep !== 'undefined') OfferPrep.mount({ isNewBuild: seed?.propertyType === 'new_build' }, clientId);
@@ -408,6 +408,7 @@ const Offers = {
           <button class="btn btn-red" onclick="Offers.sellerRejected('${o.id}','${lc.side === 'buyer' ? 'seller' : 'buyer'}')">❌ ${lc.side === 'buyer' ? 'Seller rejected' : 'Buyer walked away'} — deal is off</button>
         </div>
       </div>` : ''}
+      ${typeof OfferFlow !== 'undefined' ? OfferFlow.detailBlock(o) : ''}
       <div style="display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:4px;">
         <button class="btn btn-outline" onclick="App.closeModal()">Close</button>
         <button class="btn btn-outline" style="border-color:var(--red);color:var(--red);" onclick="Offers.confirmDelete('${o.id}')">🗑️ Delete</button>
@@ -1330,6 +1331,7 @@ const Pipeline = {
       <div style="font-size:11px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">📑 Documents to dispatch</div>
       <div style="background:rgba(15,23,42,0.04);border:1px dashed var(--accent);border-radius:8px;padding:10px;margin-bottom:14px;">
         <div style="font-size:11px;color:var(--text2);margin-bottom:4px;">Accepted offer (PDF) — sent to broker + lawyer</div>
+        ${offer.signed_doc_path ? `<div style="font-size:11.5px;color:var(--green);margin-bottom:6px;">✓ Signed copy on file (${App.esc(offer.signed_doc_name || 'signed offer')}). It is used as the accepted offer unless you choose another file.</div>` : ''}
         <input type="file" id="ad-file-offer" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" style="font-size:12px;margin-bottom:8px;color:var(--text2);">
         <div style="font-size:11px;color:var(--text2);margin-bottom:4px;">MLS listing (PDF) — sent to everyone (broker, inspector, lawyer)</div>
         <input type="file" id="ad-file-mls" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" style="font-size:12px;color:var(--text2);">
@@ -1465,6 +1467,17 @@ const Pipeline = {
     };
     await uploadDoc(offerFile, 'accepted_offer');
     await uploadDoc(mlsFile,   'mls_listing');
+    // No file chosen but a signed working copy is on the offer (js/offerflow.js,
+    // migration 134): it is already in this agent's deal-docs folder, so the
+    // deal points at the same file rather than a second upload.
+    if (!offerFile && offer.signed_doc_path && pipelineId) {
+      const { error: sdErr } = await db.from('deal_documents').insert({
+        pipeline_id: pipelineId, agent_id: currentAgent.id, doc_type: 'accepted_offer',
+        file_path: offer.signed_doc_path, file_name: offer.signed_doc_name || 'Signed offer.pdf',
+        visible_to_roles: (Pipeline.DOC_VISIBILITY && Pipeline.DOC_VISIBILITY.accepted_offer) || ['client','mortgage_broker','lawyer','builder']
+      });
+      if (sdErr) console.warn('[accepted offer] signed copy link skipped:', sdErr.message);
+    }
 
     // Re-fetch docs for attachments
     let offerAtt = null, mlsAtt = null;
@@ -1498,7 +1511,7 @@ const Pipeline = {
     // Build a deal-shaped object for the templates
     const dealForT = {
       ...offer,
-      acceptance_date: offer.offer_date || new Date().toISOString().slice(0,10),
+      acceptance_date: Pipeline.acceptanceDay(),
       financing_date: fin,
       inspection_date: insSkip ? null : ins,
       inspection_skipped: !!insSkip,
@@ -1670,9 +1683,17 @@ const Pipeline = {
   },
 
   // Wraps createFromOffer + inserts the Commission row in the same step
+  // Today as a local 'YYYY-MM-DD' (not UTC, which is tomorrow after 8:30 pm NL)
+  acceptanceDay(now = new Date()) {
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  },
+
   async createFromOfferWithDates(offer, client, dates) {
-    const today = new Date().toISOString().slice(0,10);
-    const acceptDate = offer.offer_date || today;
+    // Acceptance is the day Maxwell marks it accepted (local date), not the day
+    // the offer was written. It used to save offer.offer_date (Step 4 change).
+    const acceptDate = Pipeline.acceptanceDay();
+    // Deposit from the offer terms (js/offerprep.js), when recorded
+    const terms = (offer && offer.offer_terms) || {};
 
     // pipeline_id is a separate REQUIRED uuid column (in addition to the auto-PK `id`).
     // commission_rate lives on the `commissions` table, NOT here — including it
@@ -1716,6 +1737,8 @@ const Pipeline = {
       mls_number: offer.mls_number || null,
       offer_amount: safeOfferAmt,
       acceptance_date: acceptDate,
+      ...(Number(terms.deposit_amount) > 0 ? { deposit_amount: Number(terms.deposit_amount) } : {}),
+      ...(terms.deposit_due ? { deposit_due_date: terms.deposit_due } : {}),
       inspection_date: dates.ins || null,
       financing_date:  dates.fin || null,
       // Mirror into *_deadline so daily-automation reminders + stakeholder portals see them
@@ -1784,7 +1807,7 @@ const Pipeline = {
       });
       // The build held as "Offer Submitted" since the APS upload goes live now
       if (typeof BuildHandoff !== 'undefined') {
-        welcomed = await BuildHandoff.onOfferAccepted({ buildId, pipelineId, clientId: safeClientId, acceptDate: today, closeDate: dates.close || null });
+        welcomed = await BuildHandoff.onOfferAccepted({ buildId, pipelineId, clientId: safeClientId, acceptDate, closeDate: dates.close || null });
       }
     }
 
