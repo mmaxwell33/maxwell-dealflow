@@ -15,7 +15,9 @@
 // from before); flipping it to true is the one switch that moves outgoing
 // calls to the new keys, done before the classic keys are turned off.
 
-const PREFER_NEW = false;
+// Flipped Dec 2026 (step 3): outgoing calls use the new keys, falling back
+// to the classic ones only if a new key is missing.
+const PREFER_NEW = true;
 
 function parseKeys(name: string): string[] {
   const raw = Deno.env.get(name);

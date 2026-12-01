@@ -40,15 +40,15 @@ describe('reading keys', () => {
     expect([...load({ SUPABASE_SECRET_KEYS: JSON.stringify([{ name: 'default', api_key: 'sb_secret_x' }]) }).newSecretKeys()]).toEqual(['sb_secret_x']);
     expect([...load({ SUPABASE_SECRET_KEYS: 'sb_secret_plain' }).newSecretKeys()]).toEqual(['sb_secret_plain']);
   });
-  test('while PREFER_NEW is off, outgoing calls keep the classic keys', () => {
+  test('PREFER_NEW is on: outgoing calls use the new keys when both exist', () => {
     const K = load(BOTH);
-    expect(K.secretKey()).toBe(LEGACY_SVC);
-    expect(K.publicKey()).toBe(LEGACY_ANON);
-  });
-  test('falls back to the new keys when the classic ones are absent', () => {
-    const K = load({ SUPABASE_SECRET_KEYS: JSON.stringify({ default: NEW_SECRET }), SUPABASE_PUBLISHABLE_KEYS: JSON.stringify({ default: NEW_PUB }) });
     expect(K.secretKey()).toBe(NEW_SECRET);
     expect(K.publicKey()).toBe(NEW_PUB);
+  });
+  test('falls back to the classic keys if a new key is missing', () => {
+    const K = load({ SUPABASE_SERVICE_ROLE_KEY: LEGACY_SVC, SUPABASE_ANON_KEY: LEGACY_ANON });
+    expect(K.secretKey()).toBe(LEGACY_SVC);
+    expect(K.publicKey()).toBe(LEGACY_ANON);
   });
 });
 
