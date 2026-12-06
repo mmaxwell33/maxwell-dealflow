@@ -19,6 +19,10 @@
 const OfferDrop = {
   MAX_MB: 20,                 // request ceiling is 32MB and base64 inflates ~33%
   MODEL: 'claude-opus-5',
+  // Turned OFF 2026-12-06 (Maxwell): signed offers carry client personal
+  // information, so they are no longer sent to the AI reader. The drop zone
+  // still attaches the PDF and opens the form to fill in by hand.
+  AI_READ: false,
   _queue: [],                 // remaining files when several are dropped at once
   _busy: false,
 
@@ -63,7 +67,7 @@ const OfferDrop = {
            style="margin-top:8px;border:1.5px dashed var(--border);border-radius:10px;padding:12px;text-align:center;cursor:pointer;transition:border-color 120ms,background 120ms;">
         <div style="font-size:12.5px;color:var(--text2);line-height:1.5;">
           📄 <strong style="color:var(--text1);">Drop the offer PDF here</strong><br>
-          <span style="font-size:11.5px;">or tap to choose a file. It reads the offer and fills the form for you to check.</span>
+          <span style="font-size:11.5px;">or tap to choose a file. It is attached to the offer you fill in.</span>
         </div>
         <input type="file" id="od-file-${listingId}" accept="application/pdf" multiple style="display:none;"
                onchange="OfferDrop.onPick(event,'${listingId}')">
@@ -96,6 +100,7 @@ const OfferDrop = {
   // ── Read the document ─────────────────────────────────────────────────────
   async read(listingId, file) {
     if (OfferDrop._busy) return;
+    if (!OfferDrop.AI_READ) { OfferDrop.confirm(listingId, file, null, null, true); return; }
     OfferDrop._busy = true;
     const l = (typeof Listings !== 'undefined') ? Listings.all.find(x => x.id === listingId) : null;
     const queued = OfferDrop._queue.length;
@@ -175,7 +180,7 @@ const OfferDrop = {
   },
 
   // ── Confirm before anything is written ────────────────────────────────────
-  confirm(listingId, file, x, readError) {
+  confirm(listingId, file, x, readError, manual = false) {
     const l = (typeof Listings !== 'undefined') ? Listings.all.find(x2 => x2.id === listingId) : null;
     const n = (typeof Listings !== 'undefined' && Listings._offers[listingId] ? Listings._offers[listingId].length : 0) + 1;
     const v = k => OfferDrop.esc((x && x[k]) || '');
@@ -188,7 +193,11 @@ const OfferDrop = {
     App.openModal(`
       <div class="modal-title">📄 Offer #${n}${l ? ' — ' + OfferDrop.esc(l.property_address) : ''}</div>
 
-      ${readError
+      ${manual
+        ? `<div style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:12px;font-size:12.5px;color:var(--text1);line-height:1.5;">
+             📄 <strong>${OfferDrop.esc(file.name)}</strong> is attached. <span style="color:var(--text2);">Fill in the offer from the PDF below.</span>
+           </div>`
+        : readError
         ? `<div style="background:rgba(239,68,68,0.12);border:1px solid var(--red);border-radius:8px;padding:10px 12px;margin-bottom:12px;font-size:12.5px;color:var(--text1);line-height:1.5;">
              ⚠️ ${OfferDrop.esc(readError)}<br>
              <span style="color:var(--text2);">Fill it in by hand below. The PDF still gets attached.</span>

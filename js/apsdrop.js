@@ -19,6 +19,10 @@
 const ApsDrop = {
   MAX_MB: 20,
   MODEL: 'claude-opus-5',
+  // Turned OFF 2026-12-06 (Maxwell): signed agreements carry client personal
+  // information, so they are no longer sent to the AI reader. The PDF is still
+  // kept and filed to the client when the build is created.
+  AI_READ: false,
   _file: null,          // the PDF waiting to be filed once the build saves
   _newClient: null,     // { name, email, phone } when the buyer is not yet a client
   _busy: false,
@@ -98,7 +102,7 @@ const ApsDrop = {
            style="border:1.5px dashed var(--border);border-radius:10px;padding:14px;text-align:center;cursor:pointer;margin-bottom:16px;transition:border-color 120ms,background 120ms;">
         <div style="font-size:13px;color:var(--text2);line-height:1.5;">
           📄 <strong style="color:var(--text1);">Drop the signed Purchase and Sale Agreement here</strong><br>
-          <span style="font-size:11.5px;">or tap to choose the PDF. It fills the form below for you to check before you create the build.</span>
+          <span style="font-size:11.5px;">or tap to choose the PDF. It is filed to the client when you create the build.</span>
         </div>
         <input type="file" id="aps-file" accept="application/pdf" style="display:none;" onchange="ApsDrop.onPick(event)">
       </div>
@@ -135,6 +139,7 @@ const ApsDrop = {
   // opts.effort lowers thinking so a long agreement finishes inside the
   // edge function's time limit.
   async extract(file, opts = {}) {
+    if (!ApsDrop.AI_READ) throw new Error('Reading agreements with AI is turned off.');
     const b64 = await OfferDrop.toBase64(file);
     const system =
       'You read signed Agreements of Purchase and Sale for newly built homes in Newfoundland and Labrador ' +
@@ -182,6 +187,12 @@ const ApsDrop = {
 
   async read(file) {
     if (ApsDrop._busy) return;
+    if (!ApsDrop.AI_READ) {
+      ApsDrop._file = file;
+      const b = document.getElementById('aps-result');
+      if (b) b.innerHTML = ApsDrop.banner('green', `📄 ${ApsDrop.esc(file.name)} is attached. Fill in the form below; the PDF is filed to the client when you create the build.`);
+      return;
+    }
     ApsDrop._busy = true;
     const box = document.getElementById('aps-result');
     if (box) box.innerHTML = `<div class="loading" style="margin:-6px 0 14px;"><div class="spinner"></div> Reading ${ApsDrop.esc(file.name)}…</div>`;
