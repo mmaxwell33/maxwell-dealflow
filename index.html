@@ -51,6 +51,7 @@
   <script defer src="js/taxsetaside.js"></script>
   <script defer src="js/offerprep.js"></script>
   <script defer src="js/offerflow.js"></script>
+  <script defer src="js/aiflow.js"></script>
   <script defer src="js/expenses.js"></script>
   <script defer src="js/today.js"></script>
   <script defer src="js/offers.js"></script>
@@ -617,6 +618,14 @@
           <button class="btn btn-outline btn-sm" onclick="Pipeline.load()">Refresh</button>
         </div>
       </div>
+      <!-- AI offer drop (js/aiflow.js): read a signed offer, check it, build the deal -->
+      <div id="aif-zone" ondragover="AIFlow.dragOver(event,true)" ondragleave="AIFlow.dragOver(event,false)" ondrop="AIFlow.drop(event)"
+           onclick="document.getElementById('aif-file').click()"
+           style="border:2px dashed var(--border);border-radius:12px;padding:14px;text-align:center;cursor:pointer;margin-bottom:14px;transition:all .15s;">
+        <div style="font-size:14px;font-weight:700;">🤖 Drop a signed offer here</div>
+        <div style="font-size:12px;color:var(--text2);margin-top:3px;">The AI reads it and fills in the deal. You check every value before anything is saved.</div>
+      </div>
+      <input type="file" id="aif-file" accept=".pdf,application/pdf" style="display:none" onchange="AIFlow.pick(this)">
       <div id="pipeline-list"><div class="loading"><div class="spinner"></div> Loading...</div></div>
     </div>
 

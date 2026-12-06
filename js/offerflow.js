@@ -213,6 +213,8 @@ const OfferFlow = {
             : `<button class="btn btn-outline btn-sm" onclick="document.getElementById('ofd-file-${id}').click()">⬆️ Upload signed copy</button>`}
         </div>
         <input type="file" id="ofd-file-${id}" accept=".pdf,application/pdf" style="display:none" onchange="OfferFlow.uploadSigned('${id}', this)">
+        ${o.signed_doc_path && o.status !== 'Accepted' && typeof AIFlow !== 'undefined'
+          ? `<button class="btn btn-sm" style="margin-top:8px;width:100%;background:var(--accent);color:#fff;" onclick="AIFlow.fromOffer('${id}')">🤖 Build the deal from this signed copy</button>` : ''}
         ${o.signed_doc_path ? `<div class="op-sub" style="margin-top:6px;">Working copy on file: ${e(o.signed_doc_name || 'signed offer')}. SkySlope keeps the official file.
           <a href="#" onclick="event.preventDefault();document.getElementById('ofd-file-${id}').click()">Replace</a></div>` : ''}
       </div>`;
