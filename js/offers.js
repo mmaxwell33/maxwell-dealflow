@@ -3061,6 +3061,7 @@ const Pipeline = {
              else sits behind "More" so a card is scannable instead of a wall of
              thirteen buttons. -->
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          ${isClosed && d.deal_side !== 'sell' ? `<button class="btn btn-outline btn-sm" style="border-color:var(--accent);color:var(--accent);" onclick="WelcomeHome.open('${d.id}')">🏡 Welcome Home</button>` : ''}
           ${isClosed ? `<button class="btn btn-outline btn-sm" onclick="Reviews.request('${d.id}')">📝 Request Review</button>
           <button class="btn btn-outline btn-sm" onclick="Pipeline.revertClose('${d.id}')">🔄 Revert Close</button>` : ''}
           ${isFell ? `<button class="btn btn-outline btn-sm" onclick="Pipeline.reactivate('${d.id}')">🔄 Reactivate</button>
@@ -3073,6 +3074,7 @@ const Pipeline = {
         </div>
         <div id="pl-more-${d.id}" style="display:none;gap:8px;flex-wrap:wrap;margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);">
           ${!isClosed && !isFell ? `<button class="btn btn-outline btn-sm" style="border-color:var(--accent);color:var(--accent);" onclick="Reviews.requestPreClose('${d.id}')">📨 Pre-closing Check-in</button>` : ''}
+          ${!isClosed && !isFell && d.deal_side !== 'sell' ? `<button class="btn btn-outline btn-sm" style="border-color:var(--accent);color:var(--accent);" onclick="WelcomeHome.open('${d.id}')">🏡 Welcome Home</button>` : ''}
           <button class="btn btn-outline btn-sm" onclick="Pipeline.openChecklist('${d.id}')">☑️ Checklist</button>
           <button class="btn btn-outline btn-sm" onclick="Pipeline.sharePortal('${d.id}')">🔗 Portal</button>
           <button class="btn btn-outline btn-sm" style="border-color:var(--accent);color:var(--accent);" onclick="Pipeline.inviteStakeholder('${d.id}')">👥 Add Stakeholder</button>
@@ -3293,6 +3295,7 @@ const Pipeline = {
         <button class="btn btn-outline btn-sm" id="pl-more-btn-${d.id}" onclick="Pipeline.toggleMore('${d.id}')">⋯ More</button>
       </div>
       <div id="pl-more-${d.id}" style="display:none;gap:6px;flex-wrap:wrap;margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);">
+        <button class="btn btn-outline btn-sm" style="border-color:var(--accent);color:var(--accent);" onclick="WelcomeHome.open('${d.id}')">🏡 Welcome Home</button>
         <button class="btn btn-outline btn-sm" onclick="Pipeline.sharePortal('${d.id}')">🔗 Portal</button>
         <button class="btn btn-outline btn-sm" style="border-color:var(--accent);color:var(--accent);" onclick="Pipeline.inviteStakeholder('${d.id}')">👥 Add Stakeholder</button>
         <button class="btn btn-outline btn-sm" style="border-color:var(--accent);color:var(--accent);" onclick="Pipeline.openDocs('${d.id}')">📄 Docs</button>
@@ -6210,6 +6213,7 @@ REALTOR® · eXp Realty · (709) 325-0545`;
     mls_listing:    '🏠 MLS Listing',
     amendment:      '📜 Signed Amendment',
     other:          '📎 Other Document',
+    welcome_home:   '🏡 Welcome Home',
   },
 
   // presetType preselects the document type — used by the Amendments modal so

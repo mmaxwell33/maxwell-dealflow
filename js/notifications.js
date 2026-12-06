@@ -840,18 +840,21 @@ ${daysLeft === 1 ? '🔑 Tomorrow is the big day!' : `🏠 You are ${daysLeft} d
 📅 Closing Date: ${App.fmtDate(deal.closing_date)}
 
 ${daysLeft <= 3 ? `✅ Final Closing Checklist:
-• Confirm with your lawyer that all documents are signed
-• Arrange certified funds / bank draft for closing costs
-• Confirm utilities transfer (hydro, water, gas, internet)
-• Arrange moving company if not done yet
-• Do a final walkthrough of the property
-• Bring valid photo ID on closing day
+• Home insurance: make sure your policy starts on the closing date and send proof to your lawyer and lender (your lender will not release the mortgage funds without it)
+• Lawyer: sign your mortgage and closing documents at your lawyer's office if you have not already (bring valid photo ID to that appointment)
+• Funds: get the balance of your down payment and closing costs to your lawyer by bank draft or wire, as they direct
+• Utilities: call your electricity, internet and heating fuel providers (if the home uses oil or propane) so service is in your name from the closing date
+• Mail: set up mail forwarding with Canada Post and update your address with your bank, employer and the government
+• Moving: confirm your movers or truck for closing day
+• Final walkthrough: we will visit the home together before closing to make sure everything is as agreed
+
+🔑 On closing day your lawyer will confirm once the deal has closed, and I will meet you with your keys.
 
 ` : `📋 Things to start preparing:
-• Touch base with your lawyer about closing documents
-• Start planning your move — book a moving company soon
-• Begin arranging utility transfers
-• Contact your insurance company for home insurance
+• Book your signing appointment with your lawyer
+• Call your insurance company to arrange home insurance starting on the closing date
+• Start planning your move and book a moving company soon
+• Plan to call your utility providers so service is in your name from the closing date
 
 `}I'm here for any questions. This is an exciting time!
 

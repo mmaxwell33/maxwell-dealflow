@@ -153,11 +153,11 @@ ${sig(agent)}`,
 
 Today is the big day: CLOSING DAY! 🎉🔑
 
-Here's your closing day checklist:
-✅ Bring valid government-issued photo ID
-✅ Bring your certified cheque or confirm wire transfer is complete
-✅ Meet with your lawyer to sign final documents
-✅ Pick up your keys!
+Here's what happens today:
+✅ Your lawyer registers the sale and will call you once the deal has closed
+✅ As soon as I hear it has closed, I will meet you with your keys
+✅ Make sure your home insurance is active as of today
+✅ Your utilities should now be in your name
 
 After today, ${deal.property_address} is officially YOURS.
 
