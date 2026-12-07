@@ -2300,6 +2300,21 @@ const ActivityLog = {
 const Commission = {
   all: [],
   cap: 16000,   // eXp annual brokerage cap; loaded per-agent in load()
+  // eXp's flat fee on every deal (production report, Nov 2026: Agent Net =
+  // commission - 20% of commission - $29). Not part of the cap.
+  dealFee: 29,
+
+  // What eXp takes besides its 20%: the flat deal fee, and HST on eXp's fee
+  // and the deal fee (eXp charges HST on its services). The HST rate is the
+  // deal's own (hst_collected / commission), so a deal with no HST gets none.
+  // Pure; unit tested in tests/unit/expfees.test.js.
+  expExtras(gross, hst, fee, dealFee) {
+    const g = Number(gross) || 0;
+    const rate = g > 0 ? (Number(hst) || 0) / g : 0;
+    const flat = g > 0 ? (Number(dealFee) || 0) : 0;
+    const hstOnFees = Math.round(((Number(fee) || 0) + flat) * rate * 100) / 100;
+    return { dealFee: flat, hstOnFees, total: flat + hstOnFees };
+  },
 
   async load() {
     if (!currentAgent?.id) return;
@@ -2496,8 +2511,12 @@ const Commission = {
         c._capUsed   = paid;     // running total paid toward this cap year, after this deal
         c._brokerFee = fee;
         c._capAdj    = c._rawFee - fee;
+        // The $29 deal fee and HST on eXp's charges come off too (not the cap).
+        const ex = Commission.expExtras(c.gross_commission, c.hst_collected, fee, Commission.dealFee);
+        c._dealFee   = ex.dealFee;
+        c._hstOnFees = ex.hstOnFees;
         c._net = c._grossPlusTax > 0
-          ? c._grossPlusTax - fee
+          ? c._grossPlusTax - fee - ex.total
           : (Number(c.agent_net) || 0) + c._capAdj;
       });
     });
@@ -2507,6 +2526,7 @@ const Commission = {
   // Fee / net actually owed on a row, after the cap allocation above. Falls back
   // to the stored columns for any row applyCap() has not annotated yet.
   feeOf(c) { return (c._brokerFee != null) ? c._brokerFee : (Number(c.brokerage_fees) || 0); },
+  extrasOf(c) { return (c._dealFee || 0) + (c._hstOnFees || 0); },
   netOf(c) { return (c._net       != null) ? c._net       : (Number(c.agent_net)      || 0); },
 
   // Money formatting for this screen. App.fmtMoney hands the raw number to
@@ -2674,6 +2694,9 @@ const Commission = {
     const years = new Set(rows.map(yearOf));
     const td = 'padding:9px 10px;border-right:1px solid var(--border-strong, var(--border));border-bottom:1px solid var(--border);font-size:13px;';
     const th = (t, al) => `<th style="${td}text-align:${al || 'left'};font-size:10px;color:var(--text2);font-weight:800;text-transform:uppercase;letter-spacing:0.5px;background:var(--bg);white-space:nowrap;">${t}</th>`;
+    const extrasNote = c => Commission.extrasOf(c) > 0.005
+      ? `<div style="font-size:10.5px;color:var(--text3);white-space:nowrap;">-${Commission.money(c._dealFee || 0)} deal fee, -${Commission.money(c._hstOnFees || 0)} HST on fees</div>`
+      : '';
     const feeNote = c => {
       if (!(cap > 0) || (c._capAdj || 0) < 0.01) return '';
       return Commission.feeOf(c) > 0.005
@@ -2686,7 +2709,7 @@ const Commission = {
         <td style="${td}font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${App.escAttr(c.client_name || '')}">${App.esc(c.client_name || 'No name')}</td>
         <td style="${td}text-align:right;">${Commission.money(c.gross_commission || 0)}</td>
         <td style="${td}text-align:right;color:var(--yellow);">+${Commission.money(c.hst_collected || 0)}</td>
-        <td style="${td}text-align:right;color:var(--red);">${Commission.feeOf(c) > 0.005 ? '-' + Commission.money(Commission.feeOf(c)) : '$0'}${feeNote(c)}</td>
+        <td style="${td}text-align:right;color:var(--red);">${Commission.feeOf(c) > 0.005 ? '-' + Commission.money(Commission.feeOf(c)) : '$0'}${feeNote(c)}${extrasNote(c)}</td>
         <td style="${td}text-align:right;font-weight:900;color:var(--green);">${Commission.money(Commission.netOf(c))}</td>
         <td style="${td}text-align:right;border-right:none;color:var(--text2);white-space:nowrap;">${cap > 0 ? `${Commission.money(Math.min(cap, c._capUsed || 0))} of ${Commission.money(cap)}` : 'No cap set'}</td>
       </tr>`).join('');
@@ -2698,7 +2721,7 @@ const Commission = {
           <div style="font-size:20px;font-weight:900;color:var(--green);">${Commission.money(total)}</div></div>
       </div>
       <div style="font-size:12.5px;color:var(--text2);line-height:1.55;margin-bottom:10px;">
-        What lands in your account on each deal still under contract: your commission plus HST, less the eXp fee.
+        What lands in your account on each deal still under contract: your commission plus HST, less the eXp fee, eXp's $29 deal fee, and the HST eXp charges on both.
         ${capper ? `You reach your ${Commission.money(cap)} cap on <strong style="color:var(--text1);">${App.esc(capper.client_name || 'a deal')}</strong>'s closing${capper.close_date ? ' (' + App.fmtDate(capper.close_date) + ')' : ''}. Every deal after that is 100% yours.`
           : cap > 0 ? 'These deals do not reach your cap on their own, so each one pays the full fee.' : ''}
         Worked out in closing-date order. When a deal pays, tick ✅ in the history below and this recalculates.
@@ -2939,6 +2962,7 @@ const Commission = {
     // Cap-allocated, never the raw columns (see applyCap). capKept is what the
     // cap saved you: fee that would have been charged and now stays in net.
     const brokerFees = active.reduce((s, c) => s + Commission.feeOf(c), 0);
+    const expExtras = active.reduce((s, c) => s + Commission.extrasOf(c), 0);
     const netEarnings = active.reduce((s, c) => s + Commission.netOf(c), 0);
     const capKept = active.reduce((s, c) => s + (c._capAdj || 0), 0);
     const beforeBrokerage = grossComm + hst;  // total received before the brokerage's cut is deducted
@@ -2946,7 +2970,7 @@ const Commission = {
 
     const banner = document.getElementById('comm-net-display');
     if (banner) banner.textContent = Commission.money(netEarnings);
-    Commission.renderBreakdown(active, { totalVolume, grossComm, hst, beforeBrokerage, brokerFees, netEarnings, capKept });
+    Commission.renderBreakdown(active, { totalVolume, grossComm, hst, beforeBrokerage, brokerFees, expExtras, netEarnings, capKept });
     if (typeof TaxSetAside !== 'undefined') TaxSetAside.render(active);
 
     document.getElementById('commissions-summary').innerHTML = `
@@ -3002,6 +3026,7 @@ const Commission = {
       b.gross  += Number(c.gross_commission) || 0;
       b.hst    += Number(c.hst_collected) || 0;
       b.fees   += Commission.feeOf(c);
+      b.extras  = (b.extras || 0) + Commission.extrasOf(c);
       b.net    += Commission.netOf(c);
       b.kept   += c._capAdj || 0;
     });
@@ -3016,7 +3041,7 @@ const Commission = {
         <td style="padding:9px 10px;text-align:right;color:var(--text2);white-space:nowrap;">${b.deals}</td>
         <td style="padding:9px 10px;text-align:right;color:var(--text2);white-space:nowrap;">${Commission.money(b.volume)}</td>
         <td style="padding:9px 10px;text-align:right;white-space:nowrap;">${Commission.money(b.gross + b.hst)}</td>
-        <td style="padding:9px 10px;text-align:right;color:var(--coral);white-space:nowrap;">${b.fees > 0.005 ? '-' + Commission.money(b.fees) : '$0'}</td>
+        <td style="padding:9px 10px;text-align:right;color:var(--coral);white-space:nowrap;">${b.fees > 0.005 ? '-' + Commission.money(b.fees) : '$0'}${(b.extras || 0) > 0.005 ? `<div style="font-size:10.5px;color:var(--text3);">-${Commission.money(b.extras)} deal fees + HST</div>` : ''}</td>
         <td style="padding:9px 0 9px 10px;text-align:right;font-weight:900;color:var(--green);white-space:nowrap;">${Commission.money(b.net)}</td>
       </tr>`;
     }).join('');
@@ -3045,6 +3070,7 @@ const Commission = {
       ${row('HST collected', '+' + Commission.money(t.hst), { sub: `${pct(hstPct)} on the commission, held for the CRA`, color: 'var(--yellow)' })}
       ${row('<strong>Invoiced before the brokerage cut</strong>', Commission.money(t.beforeBrokerage), { strong: true, rule: true })}
       ${row('Brokerage fees paid to eXp', '-' + Commission.money(t.brokerFees), { sub: `${pct(feePct)} of the invoiced amount`, color: 'var(--coral)' })}
+      ${t.expExtras > 0.005 ? row('eXp deal fees and HST on eXp fees', '-' + Commission.money(t.expExtras), { sub: `${Commission.money(Commission.dealFee)} per deal, plus HST on what eXp charges. You can claim that HST back from the CRA.`, color: 'var(--coral)' }) : ''}
       ${t.capKept > 0.01 ? row('🎯 Saved by your cap', '+' + Commission.money(t.capKept), { sub: `Fee the ${Commission.money(cap)} cap stopped. It stays with you.`, color: 'var(--green)' }) : ''}
       ${row('<strong>Your net</strong>', Commission.money(t.netEarnings), { strong: true, big: true, rule: true, color: 'var(--green)', sub: `You keep ${pct(keepPct)} of what was invoiced` })}
 
