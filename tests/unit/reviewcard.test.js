@@ -84,3 +84,31 @@ describe('request email', () => {
     expect(html).not.toMatch(/[\u2013\u2014]/);
   });
 });
+
+describe('settled in, or not yet', () => {
+  const addr = "65 Example Crescent, St. John's, NL A1A 1A1";
+  test('settled: thanks them now that they have moved in, street only', () => {
+    const c = R.requestCopy(true, 'Jordan', addr);
+    expect(c.subject).toBe('How was your experience, Jordan? 🏡');
+    expect(c.intro).toContain("settled into your new home at 65 Example Crescent,");
+    expect(c.intro).not.toContain('A1A');
+  });
+  test('not yet: no "settled in", talks about getting it ready', () => {
+    const c = R.requestCopy(false, 'Jordan', addr);
+    expect(c.subject).toBe('Jordan, how did the buying process go? 🔑');
+    expect(c.heading).toBe('Congratulations again, Jordan!');
+    expect(c.intro).toContain('getting it ready to move in');
+    expect(JSON.stringify(c)).not.toMatch(/settled/i);
+  });
+  test('the branded email uses the chosen wording', () => {
+    const copy = R.requestCopy(false, 'Jordan', addr);
+    const h = R.emailHtml({ firstName: 'Jordan', link: 'x', agentName: 'M', phone: '', email: '', copy });
+    expect(h).toContain('Congratulations again, Jordan!');
+    expect(h).toContain('Enjoy making it your own!');
+    expect(h).not.toContain('How did I do');
+  });
+  test('no address: the wording still reads well', () => {
+    expect(R.requestCopy(true, '', '').intro.startsWith("Now that you're settled into your new home, ")).toBe(true);
+    expect(R.requestCopy(false, '', '').intro.startsWith('Your home is officially yours.')).toBe(true);
+  });
+});

@@ -81,11 +81,34 @@ const ReviewCard = {
     return { fs: 28, lines };
   },
 
+  // '65 Example Cres, St. John's, NL A1A 1A1' -> '65 Example Cres'
+  street(addr) { return String(addr || '').split(',')[0].replace(/\s+/g, ' ').trim(); },
+
+  // Request wording. settled = true: they have moved in. false: closed, but
+  // still renovating or getting ready to move in.
+  requestCopy(settled, firstName, address) {
+    const st = ReviewCard.street(address);
+    const first = String(firstName || '').trim() || 'there';
+    if (settled) return {
+      subject: `How was your experience, ${first}? 🏡`,
+      heading: `How did I do, ${first}?`,
+      intro: `Now that you're settled into your new home${st ? ` at ${st}` : ''}, I'd be grateful for a minute of your time. Your feedback helps me look after every client the way I looked after you.`,
+      closing: 'Thank you again for trusting me with such an important move.',
+    };
+    return {
+      subject: `${first}, how did the buying process go? 🔑`,
+      heading: `Congratulations again, ${first}!`,
+      intro: `Your home${st ? ` at ${st}` : ''} is officially yours. I know you're busy getting it ready to move in, so whenever you have a minute, I'd be grateful for your honest feedback on how the buying process went. It helps me look after every client the way I looked after you.`,
+      closing: 'Thank you again for trusting me with this purchase. Enjoy making it your own!',
+    };
+  },
+
   esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); },
 
   // The request email in his colours. Table layout + inline styles so it holds
   // up in Gmail, Apple Mail and Outlook.
-  emailHtml({ firstName, link, agentName, phone, email }) {
+  emailHtml({ firstName, link, agentName, phone, email, copy }) {
+    copy = copy || ReviewCard.requestCopy(true, firstName, '');
     const e = ReviewCard.esc, G = ReviewCard.GOLD, N = ReviewCard.NAVY;
     const serif = "Didot,'Bodoni 72',Georgia,'Times New Roman',serif";
     const sans = "-apple-system,'Helvetica Neue',Arial,sans-serif";
@@ -99,14 +122,14 @@ const ReviewCard = {
       <td align="right" style="font-family:${sans};font-size:11px;letter-spacing:3px;color:${G};">REALTOR&reg; &middot; eXp REALTY</td>
     </tr></table></td></tr>
   <tr><td style="padding:30px 34px 8px;font-family:${sans};font-size:15px;line-height:1.6;color:#1a1d24;">
-    <div style="font-family:${serif};font-size:28px;color:${N};margin:0 0 14px;">How did I do, ${e(firstName)}?</div>
-    <p style="margin:0 0 6px;">Now that you're settled into your new home, I'd be grateful for a minute of your time. Your feedback helps me look after every client the way I looked after you.</p>
+    <div style="font-family:${serif};font-size:28px;color:${N};margin:0 0 14px;">${e(copy.heading)}</div>
+    <p style="margin:0 0 6px;">${e(copy.intro)}</p>
     <div style="color:${ReviewCard.GOLD_DK};font-size:26px;letter-spacing:4px;margin:8px 0 10px;">&#9733;&#9733;&#9733;&#9733;&#9733;</div>
     <table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="background:${N};border:1px solid ${G};border-radius:6px;">
       <a href="${e(link)}" style="display:inline-block;padding:14px 28px;font-family:${sans};font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;">Share your experience</a>
     </td></tr></table>
     <p style="margin:8px 0 0;font-size:12.5px;color:#6b6f78;">About 60 seconds. Tap a few answers, add a line if you'd like.</p>
-    <p style="margin:18px 0 0;">Thank you again for trusting me with such an important move.</p>
+    <p style="margin:18px 0 0;">${e(copy.closing)}</p>
   </td></tr>
   <tr><td style="padding:18px 34px 28px;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #E2DCCF;padding-top:16px;"><tr>

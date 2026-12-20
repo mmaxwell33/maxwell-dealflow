@@ -46,8 +46,36 @@ const Reviews = {
   },
 
   // Send a review request from a closed deal
+  // A small professional choice box. Resolves with the chosen value, or null
+  // when closed.
+  _choose(title, text, options) {
+    return new Promise(resolve => {
+      const wrap = document.createElement('div');
+      wrap.style.cssText = 'position:fixed;inset:0;z-index:10050;background:rgba(10,14,20,.6);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:20px;';
+      wrap.innerHTML = `<div style="background:var(--card);border:1px solid var(--border);border-radius:16px;padding:22px;max-width:420px;width:100%;box-shadow:var(--sh-3);">
+        <div style="font-size:17px;font-weight:700;color:var(--text);margin-bottom:6px;">${App.esc(title)}</div>
+        <div style="font-size:13.5px;color:var(--text2);line-height:1.5;margin-bottom:16px;">${App.esc(text)}</div>
+        <div style="display:flex;flex-direction:column;gap:8px;">${options.map((o, i) => `<button data-i="${i}" class="btn ${i === 0 ? 'btn-primary' : 'btn-outline'}" style="text-align:left;padding:12px 14px;line-height:1.35;"><b>${App.esc(o.label)}</b>${o.hint ? `<br><span style="font-size:12px;font-weight:400;opacity:.8;">${App.esc(o.hint)}</span>` : ''}</button>`).join('')}
+          <button data-i="-1" class="btn btn-outline" style="border:0;color:var(--text3);">Cancel</button></div></div>`;
+      wrap.addEventListener('click', e => {
+        const b = e.target.closest('button[data-i]');
+        if (!b && e.target !== wrap) return;
+        const i = b ? +b.dataset.i : -1;
+        wrap.remove();
+        resolve(i >= 0 ? options[i].value : null);
+      });
+      document.body.appendChild(wrap);
+    });
+  },
+
   async request(dealId) {
-    if (!confirm('Send a review request email to this client?')) return;
+    // Moved in yet? The email reads differently for clients still renovating.
+    const settled = await Reviews._choose('Send a review request',
+      'Has this client moved into the home yet? The email is worded to match.', [
+        { value: 'yes', label: 'Yes, they are settled in', hint: 'Now that you\'re settled into your new home...' },
+        { value: 'no',  label: 'Not yet', hint: 'Still renovating or getting ready to move in' },
+      ]);
+    if (!settled) return;
     try {
       // Find the deal + client
       const deal = (Pipeline.all || []).find(d => d.id === dealId);
@@ -77,7 +105,7 @@ const Reviews = {
         });
         if (insErr) { console.error(insErr); continue; }
 
-        const tmpl = Reviews.template({ full_name: r.name, email: r.email }, deal, currentAgent, token);
+        const tmpl = Reviews.template({ full_name: r.name, email: r.email }, deal, currentAgent, token, settled === 'yes');
         await Notify.queue(
           'Review Request 📝',
           client.id, r.name, r.email,
@@ -96,28 +124,27 @@ const Reviews = {
   },
 
   // Email template (kept here so it lives with the feature)
-  template(client, deal, agent, token) {
+  template(client, deal, agent, token, settled = true) {
     const firstName = client.full_name?.split(' ')[0] || 'there';
     const agentName = agent?.full_name || agent?.name || 'Maxwell Delali Midodzi';
     const agentPhone = agent?.phone || '(709) 325-0545';
     const agentEmail = agent?.email || 'Maxwell.Midodzi@exprealty.com';
     const link = `https://maxwellmidodzi.com/review.html?t=${token}`;
-    const property = deal?.property_address ? ` at ${deal.property_address}` : '';
+    // Settled in, or still getting the home ready (js/reviewcard.js)
+    const copy = ReviewCard.requestCopy(settled, firstName, deal?.property_address);
     return {
-      // Branded version (js/reviewcard.js); body below stays the plain-text copy
-      html: window.ReviewCard ? ReviewCard.emailHtml({ firstName, link, agentName: 'Maxwell Midodzi', phone: agentPhone, email: agentEmail }) : null,
-      subject: `How was your experience, ${firstName}? 🏡`,
+      // Branded version; body below is the plain-text copy of the same words
+      html: ReviewCard.emailHtml({ firstName, link, agentName: 'Maxwell Midodzi', phone: agentPhone, email: agentEmail, copy }),
+      subject: copy.subject,
       body: `Hi ${firstName},
 
-Now that you're settled in${property}, I'd love to hear how I did as your Realtor®.
+${copy.intro}
 
-Your honest feedback helps me serve future clients better — and a kind review goes a long way for a Realtor®.
-
-It only takes about 60 seconds. Just tap a few buttons:
+It only takes about 60 seconds. Just tap a few answers:
 
    👉 ${link}
 
-Thank you so much for trusting me with this milestone. It was a real privilege.
+${copy.closing}
 
 Warmly,
 
