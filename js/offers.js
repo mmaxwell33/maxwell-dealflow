@@ -3292,6 +3292,7 @@ const Pipeline = {
         <button class="btn btn-sm" style="background:var(--accent);color:#fff;" onclick="Pipeline.openBuildDetail('${d.id}')">🏗️ Manage Build</button>
         <button class="btn btn-green btn-sm" onclick="Pipeline.closeDeal('${d.id}')">✅ Mark Closed</button>
         <button class="btn btn-red btn-sm" onclick="Pipeline.markFellThrough('${d.id}')">❌ Fell Through</button>`}
+        ${isClosed ? `<button class="btn btn-outline btn-sm" onclick="Reviews.request('${d.id}')">📝 Request Review</button>` : ''}
         <button class="btn btn-outline btn-sm" id="pl-more-btn-${d.id}" onclick="Pipeline.toggleMore('${d.id}')">⋯ More</button>
       </div>
       <div id="pl-more-${d.id}" style="display:none;gap:6px;flex-wrap:wrap;margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);">
