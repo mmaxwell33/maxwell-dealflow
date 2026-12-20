@@ -80,7 +80,8 @@
   <script defer src="js/ai.js"></script>
   <script defer src="js/calendar.js"></script>
   <script defer src="js/reviews.js"></script>
-  <script defer src="js/marketing.js?v=8"></script>
+  <script defer src="js/signaturepost.js?v=1"></script>
+  <script defer src="js/marketing.js?v=9"></script>
   <script defer src="js/briefing.js"></script>
 </head>
 <body>
@@ -2150,6 +2151,7 @@
       <div style="display:flex;align-items:center;gap:9px;">
         <span style="font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.3px;">Style</span>
         <div style="display:flex;gap:4px;">
+          <button class="mk-layout mk-size btn btn-outline btn-sm" data-layout="signature" onclick="Marketing.setLayout('signature')">Signature</button>
           <button class="mk-layout mk-size btn btn-outline btn-sm active" data-layout="branded" onclick="Marketing.setLayout('branded')">Branded</button>
           <button class="mk-layout mk-size btn btn-outline btn-sm" data-layout="clean" onclick="Marketing.setLayout('clean')">Clean</button>
         </div>
@@ -2211,6 +2213,22 @@
         <label style="font-size:12px;font-weight:600;color:var(--text2);">Listing photo <span style="font-weight:400;color:var(--text3);">(fills the middle, just like your posts)</span>
           <input id="mk-photo" type="file" accept="image/*" onchange="Marketing.onPhoto(this)" style="width:100%;margin-top:4px;font-size:12px;color:var(--text2);">
         </label>
+        <!-- Signature style only (js/signaturepost.js) -->
+        <div id="mk-sig-fields" style="display:none;flex-direction:column;gap:10px;padding:12px;background:var(--bg2);border:1px solid var(--border);border-radius:10px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+            <span style="font-size:12px;font-weight:600;color:var(--text2);">Your headshot <span style="font-weight:400;color:var(--text3);">(kept on this device only)</span></span>
+            <label id="mk-sig-headbtn" class="btn btn-outline btn-sm" style="cursor:pointer;margin:0;">Add headshot<input type="file" accept="image/*" onchange="Marketing.onHeadshot(this)" style="display:none;"></label>
+          </div>
+          <label style="font-size:12px;font-weight:600;color:var(--text2);">Street address on the post
+            <input id="mk-sig-address" type="text" placeholder="12 Example Street" oninput="Marketing.render()" onchange="Marketing._refreshCaption()" style="width:100%;margin-top:4px;padding:9px 11px;background:var(--card);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;">
+          </label>
+          <label style="display:flex;gap:8px;align-items:center;font-size:12.5px;color:var(--text2);cursor:pointer;">
+            <input id="mk-sig-show" type="checkbox" checked onchange="Marketing.sigChanged()"> Show the address on the post and in the caption
+          </label>
+          <label style="font-size:12px;font-weight:600;color:var(--text2);">Listed by <span style="font-weight:400;color:var(--text3);">(the listing brokerage, when it isn't you; blank leaves it out)</span>
+            <input id="mk-sig-listedby" type="text" placeholder="Sample Realty Ltd." onchange="Marketing._refreshCaption()" style="width:100%;margin-top:4px;padding:9px 11px;background:var(--card);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;">
+          </label>
+        </div>
         <div style="display:flex;gap:10px;">
           <label style="flex:1.4;font-size:12px;font-weight:600;color:var(--text2);">Sq ft <span style="font-weight:400;color:var(--text3);">(optional)</span>
             <input id="mk-sqft" type="text" onchange="Marketing._refreshCaption()" placeholder="e.g. 3178" oninput="Marketing.render()" style="width:100%;margin-top:4px;padding:9px 11px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;">
@@ -2246,6 +2264,7 @@
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
             <span style="font-size:12px;font-weight:600;color:var(--text2);">Caption <span style="font-weight:400;color:var(--text3);">(pick a style)</span></span>
             <div style="display:flex;gap:5px;align-items:center;">
+              <button class="mk-capstyle btn btn-outline btn-sm" data-style="signature" onclick="Marketing.setCaptionStyle('signature')">Signature</button>
               <button class="mk-capstyle btn btn-outline btn-sm active" data-style="warm" onclick="Marketing.setCaptionStyle('warm')">Warm</button>
               <button class="mk-capstyle btn btn-outline btn-sm" data-style="short" onclick="Marketing.setCaptionStyle('short')">Short</button>
               <button class="mk-capstyle btn btn-outline btn-sm" data-style="professional" onclick="Marketing.setCaptionStyle('professional')">Pro</button>

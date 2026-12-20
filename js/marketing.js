@@ -107,15 +107,20 @@ const Marketing = {
     Marketing._clientId = prefill.clientId || null;
     Marketing._address  = prefill.address  || '';
     Marketing.theme = 'navy';
-    Marketing.layout = 'branded';
-    Marketing.sizes = { ...Marketing.DEFAULTS };
+    // Signature (js/signaturepost.js) copies his current posts, so it opens first.
+    Marketing.layout = window.SignaturePost ? 'signature' : 'branded';
+    Marketing.sizes = { ...(Marketing.layout === 'signature' ? SignaturePost.DEFAULTS : Marketing.DEFAULTS) };
     Marketing.offsets = { head: { x: 0, y: 0 }, specs: { x: 0, y: 0 }, name: { x: 0, y: 0 }, panel: { x: 0, y: 0 } };
     Marketing.weights = { ...Marketing.DEF_WEIGHTS };
     Marketing.font = 'signature';
     Marketing._capIx = 0; Marketing._autoCap = '';
     Marketing.sizeZone = 'head';
-    Marketing.captionStyle = 'warm';
+    Marketing.captionStyle = Marketing.layout === 'signature' ? 'signature' : 'warm';
     Marketing._photoDataUrl = null; Marketing._photoImg = null;
+    const sa = m.querySelector('#mk-sig-address'); if (sa) sa.value = window.SignaturePost ? SignaturePost.streetOnly(prefill.address) : '';
+    const ss = m.querySelector('#mk-sig-show'); if (ss) ss.checked = true;
+    const sb = m.querySelector('#mk-sig-listedby'); if (sb) sb.value = '';
+    if (window.SignaturePost && !SignaturePost._headImg) SignaturePost.loadHeadshot(() => Marketing.render());
     m.querySelector('#mk-area').value  = prefill.area || '';
     m.querySelector('#mk-place').value = prefill.place || '';
     const hlIn = m.querySelector('#mk-highlight'); if (hlIn) hlIn.value = '';
@@ -255,6 +260,8 @@ const Marketing = {
       b.style.boxShadow   = on ? '0 0 0 2px var(--accent)' : 'none';
     });
     m.querySelectorAll('.mk-layout').forEach(b => b.classList.toggle('active', b.dataset.layout === Marketing.layout));
+    const sig = m.querySelector('#mk-sig-fields'); if (sig) sig.style.display = Marketing.layout === 'signature' ? 'flex' : 'none';
+    const hb = m.querySelector('#mk-sig-headbtn'); if (hb && window.SignaturePost) hb.textContent = SignaturePost._headImg ? 'Change headshot' : 'Add headshot';
     // The per-zone resize buttons only apply to the branded card; the clean
     // layout sizes its one panel from the same numbers.
     m.querySelectorAll('.mk-zone').forEach(b => b.classList.toggle('active', b.dataset.zone === Marketing.sizeZone));
@@ -294,13 +301,15 @@ const Marketing = {
   },
   setLayout(l) {
     Marketing.layout = l;
+    if (l === 'signature' && Marketing.captionStyle !== 'signature') { Marketing.captionStyle = 'signature'; Marketing._refreshCaption(); }
+    else if (l !== 'signature' && Marketing.captionStyle === 'signature') { Marketing.captionStyle = 'warm'; Marketing._refreshCaption(); }
     // Positions, sizes and weights are layout-specific, so start from its defaults.
     Marketing.sizeZone = 'head';
     Marketing.resetLayout();
   },
   resetLayout() {
     const clean = Marketing.layout === 'clean';
-    Marketing.sizes = { ...(clean ? Marketing.CLEAN_DEFAULTS : Marketing.DEFAULTS) };
+    Marketing.sizes = { ...(Marketing.layout === 'signature' ? SignaturePost.DEFAULTS : clean ? Marketing.CLEAN_DEFAULTS : Marketing.DEFAULTS) };
     Marketing.offsets = { head: { x: 0, y: 0 }, specs: { x: 0, y: 0 }, name: { x: 0, y: 0 }, panel: { x: 0, y: 0 } };
     Marketing.weights = { ...(clean ? Marketing.CLEAN_DEF_WEIGHTS : Marketing.DEF_WEIGHTS) };
     Marketing._setStyleUI(); Marketing.render();
@@ -336,6 +345,13 @@ const Marketing = {
     reader.readAsDataURL(f);
   },
 
+  onHeadshot(input) {
+    const f = input.files && input.files[0];
+    if (f && window.SignaturePost) SignaturePost.setHeadshot(f, () => { Marketing._setStyleUI(); Marketing.render(); });
+    input.value = '';
+  },
+  sigChanged() { Marketing.render(); Marketing._refreshCaption(); },
+
   _fields() {
     const m = document.getElementById('marketing-modal');
     const v = id => (m.querySelector('#' + id)?.value || '').trim();
@@ -368,6 +384,20 @@ const Marketing = {
     Marketing._hits = {};                   // rebuilt every draw for drag hit-testing
 
     ctx.fillStyle = TH.deep; ctx.fillRect(0, 0, 1080, 1080);
+
+    // ── SIGNATURE LAYOUT (js/signaturepost.js): his current posts ───────────
+    if (Marketing.layout === 'signature' && window.SignaturePost) {
+      const mm = document.getElementById('marketing-modal');
+      Marketing._hits = SignaturePost.draw(ctx, {
+        tpl: Marketing.current, f,
+        address: mm?.querySelector('#mk-sig-address')?.value || '',
+        showAddress: !!mm?.querySelector('#mk-sig-show')?.checked,
+        name: agentName, phone, email,
+        photo: Marketing._photoImg && Marketing._photoDataUrl ? Marketing._photoImg : null,
+        headshot: SignaturePost._headImg, logo: Marketing._expLogo, sizes: SZ, offsets: OF,
+      });
+      return canvas;
+    }
 
     // ── CLEAN LAYOUT ────────────────────────────────────────────────────────
     // Photo edge to edge, with a single soft panel carrying only what matters:
@@ -789,10 +819,25 @@ const Marketing = {
     const area = f.area || "St. John's";
     const loc = f.place || area;
     const kind = Marketing.kind === 'new' ? 'new' : 'existing';
-    const style = ['warm', 'short', 'professional'].includes(Marketing.captionStyle) ? Marketing.captionStyle : 'warm';
+    const style = ['warm', 'short', 'professional', 'signature'].includes(Marketing.captionStyle) ? Marketing.captionStyle : 'warm';
     const tpl = Marketing.current === 'sold' ? 'sold' : 'accepted';
     if (next) Marketing._capIx = (Marketing._capIx || 0) + 1;
     const ix = Marketing._capIx || 0;
+    // Signature: his own closing-post voice (js/signaturepost.js), no hashtags
+    if (style === 'signature' && window.SignaturePost) {
+      const mm = document.getElementById('marketing-modal');
+      const d = new Date();
+      ta.value = Marketing._autoCap = SignaturePost.caption({
+        tpl, kind, area, ix,
+        address: mm?.querySelector('#mk-sig-address')?.value || '',
+        showAddress: !!mm?.querySelector('#mk-sig-show')?.checked,
+        listedBy: mm?.querySelector('#mk-sig-listedby')?.value || '',
+        name: currentAgent?.full_name || 'Maxwell Midodzi',
+        phone: currentAgent?.phone || '709-325-0545', email: Marketing.EMAIL,
+        today: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`,
+      });
+      return;
+    }
     // "overlooking Octagon Pond, with a rental apartment" -> ", overlooking ..."
     const hl = (document.getElementById('mk-highlight')?.value || '').trim().replace(/[.!]+$/, '');
     const fill = s => s
