@@ -80,8 +80,8 @@
   <script defer src="js/ai.js"></script>
   <script defer src="js/calendar.js"></script>
   <script defer src="js/reviews.js"></script>
-  <script defer src="js/signaturepost.js?v=1"></script>
-  <script defer src="js/marketing.js?v=9"></script>
+  <script defer src="js/signaturepost.js?v=2"></script>
+  <script defer src="js/marketing.js?v=10"></script>
   <script defer src="js/briefing.js"></script>
 </head>
 <body>
@@ -2224,6 +2224,9 @@
           </label>
           <label style="display:flex;gap:8px;align-items:center;font-size:12.5px;color:var(--text2);cursor:pointer;">
             <input id="mk-sig-show" type="checkbox" checked onchange="Marketing.sigChanged()"> Show the address on the post and in the caption
+          </label>
+          <label style="display:flex;gap:8px;align-items:center;font-size:12.5px;color:var(--text2);cursor:pointer;">
+            <input id="mk-sig-frame" type="checkbox" checked onchange="Marketing.render()"> Thin gold frame around the post
           </label>
           <label style="font-size:12px;font-weight:600;color:var(--text2);">Listed by <span style="font-weight:400;color:var(--text3);">(the listing brokerage, when it isn't you; blank leaves it out)</span>
             <input id="mk-sig-listedby" type="text" placeholder="Sample Realty Ltd." onchange="Marketing._refreshCaption()" style="width:100%;margin-top:4px;padding:9px 11px;background:var(--card);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;">

@@ -15,6 +15,8 @@
 const SignaturePost = {
   HEAD_KEY: 'mk-headshot',
   DEFAULTS: { head: 110, specs: 24, name: 36 },
+  // Thin champagne-gold frame set in from the edges (like a framed print)
+  FRAME: { inset: 28, width: 2.5, color: '#D4B47A' },
   SERIF: 'Didot, "Bodoni 72", "Bodoni MT", "Playfair Display", Georgia, serif',
   SCRIPT: '"Snell Roundhand", "Savoye LET", "Apple Chancery", "Brush Script MT", "Segoe Script", cursive',
   SANS: '"Helvetica Neue", "Avenir Next", Arial, sans-serif',
@@ -186,7 +188,8 @@ const SignaturePost = {
     if (street) {
       const fs = fit(street, 600, 28, SignaturePost.SANS, 600);
       const tw = ctx.measureText(street).width, pad = 22, pin = 26;
-      const bw = tw + pad * 2 + pin + 10, bh = 58, bx = W - 40 - bw, by = 40;
+      const edge = o.frame ? 56 : 40;
+      const bw = tw + pad * 2 + pin + 10, bh = 58, bx = W - edge - bw, by = edge;
       ctx.fillStyle = 'rgba(12,20,44,.92)'; round(bx, by, bw, bh, 10); ctx.fill();
       // map pin
       const px = bx + pad + pin / 2, py = by + bh / 2 - 3;
@@ -281,7 +284,17 @@ const SignaturePost = {
     const mls = String(o.f?.mls || '').trim();
     if (mls) {
       ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.font = `600 17px ${SignaturePost.SANS}`;
-      ctx.fillText(`MLS® #${mls.replace(/^#/, '')}`, 40, W - 30);
+      ctx.fillText(`MLS® #${mls.replace(/^#/, '')}`, o.frame ? 52 : 40, o.frame ? W - 46 : W - 30);
+    }
+
+    // Thin gold frame, drawn last so it sits over the photo and the panel
+    if (o.frame) {
+      const F = SignaturePost.FRAME;
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,.25)'; ctx.shadowBlur = 4;
+      ctx.strokeStyle = F.color; ctx.lineWidth = F.width;
+      ctx.strokeRect(F.inset, F.inset, W - F.inset * 2, W - F.inset * 2);
+      ctx.restore();
     }
     return hits;
   },

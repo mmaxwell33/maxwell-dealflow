@@ -119,6 +119,7 @@ const Marketing = {
     Marketing._photoDataUrl = null; Marketing._photoImg = null;
     const sa = m.querySelector('#mk-sig-address'); if (sa) sa.value = window.SignaturePost ? SignaturePost.streetOnly(prefill.address) : '';
     const ss = m.querySelector('#mk-sig-show'); if (ss) ss.checked = true;
+    const sf = m.querySelector('#mk-sig-frame'); if (sf) sf.checked = true;
     const sb = m.querySelector('#mk-sig-listedby'); if (sb) sb.value = '';
     if (window.SignaturePost && !SignaturePost._headImg) SignaturePost.loadHeadshot(() => Marketing.render());
     m.querySelector('#mk-area').value  = prefill.area || '';
@@ -392,6 +393,7 @@ const Marketing = {
         tpl: Marketing.current, f,
         address: mm?.querySelector('#mk-sig-address')?.value || '',
         showAddress: !!mm?.querySelector('#mk-sig-show')?.checked,
+        frame: !!mm?.querySelector('#mk-sig-frame')?.checked,
         name: agentName, phone, email,
         photo: Marketing._photoImg && Marketing._photoDataUrl ? Marketing._photoImg : null,
         headshot: SignaturePost._headImg, logo: Marketing._expLogo, sizes: SZ, offsets: OF,
