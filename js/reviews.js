@@ -82,7 +82,7 @@ const Reviews = {
           'Review Request 📝',
           client.id, r.name, r.email,
           tmpl.subject, tmpl.body, deal.id,
-          null, null, null, null, batchId
+          tmpl.html || null, null, null, null, batchId
         );
         queued++;
       }
@@ -104,6 +104,8 @@ const Reviews = {
     const link = `https://maxwellmidodzi.com/review.html?t=${token}`;
     const property = deal?.property_address ? ` at ${deal.property_address}` : '';
     return {
+      // Branded version (js/reviewcard.js); body below stays the plain-text copy
+      html: window.ReviewCard ? ReviewCard.emailHtml({ firstName, link, agentName: 'Maxwell Midodzi', phone: agentPhone, email: agentEmail }) : null,
       subject: `How was your experience, ${firstName}? 🏡`,
       body: `Hi ${firstName},
 
@@ -501,26 +503,46 @@ REALTOR® | eXp Realty`
   },
 
   // ─── SHARE TO SOCIAL MEDIA (post-close only) ───────────────────────────────
-  openShareModal(reviewId) {
+  // Builds the Signature Quote card (js/reviewcard.js) for one review.
+  async _cardCanvas(r) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1080; canvas.height = 1080;
+    if (!Reviews._logo) {
+      Reviews._logo = new Image();
+      await new Promise(res => { Reviews._logo.onload = res; Reviews._logo.onerror = res; Reviews._logo.src = 'icons/exp-logo.png'; });
+    }
+    const headshot = await ReviewCard.loadHeadshot();
+    ReviewCard.draw(canvas.getContext('2d'), {
+      quote: ReviewCard.quote(r),
+      name: ReviewCard.displayName(r.clients?.full_name, r.display_name),
+      role: ReviewCard.roleLine(ReviewCard.town(r.property_address) || "St. John's", r.submitted_at),
+      stars: ReviewCard.stars(r.overall_stars),
+      agentName: currentAgent?.full_name || 'Maxwell Delali Midodzi',
+      phone: currentAgent?.phone || '709-325-0545',
+      headshot, logo: Reviews._logo,
+    });
+    return canvas;
+  },
+
+  async openShareModal(reviewId) {
     const r = Reviews.all.find(x => x.id === reviewId);
     if (!r || r.status !== 'Submitted') return;
+    // Only a review the client agreed to share publicly can become a post
+    if (!r.consent_to_publish) {
+      alert("This client didn't tick \"You're welcome to share this review publicly\", so it can't be posted. You can still copy it as text for your own records.");
+      return;
+    }
     const modal = document.getElementById('share-modal');
     if (!modal) { alert('Share modal not found.'); return; }
-
-    const stars = '★'.repeat(r.overall_stars||5) + '☆'.repeat(5 - (r.overall_stars||5));
-    const fullName = r.clients?.full_name || 'Client';
-    const parts = fullName.trim().split(' ').filter(Boolean);
-    const displayName = parts.length >= 2 ? `${parts[0]} ${parts[parts.length-1].charAt(0)}.` : (parts[0] || 'Client');
-    const property = r.property_address || '';
-    const closedDate = r.submitted_at ? new Date(r.submitted_at).toLocaleString('en-US',{month:'short',year:'numeric'}) : '';
-    const comment = r.comments || `Communication: ${r.communication}. Knowledge: ${r.knowledge}. Negotiation: ${r.negotiation}. Would refer: ${r.would_refer}.`;
-
-    modal.querySelector('#share-card-stars').textContent = stars;
-    modal.querySelector('#share-card-quote').textContent = comment;
-    modal.querySelector('#share-card-client').textContent = '— ' + displayName;
-    modal.querySelector('#share-card-property').textContent = property + (closedDate ? ` · Closed ${closedDate}` : '');
     modal.dataset.reviewId = reviewId;
+    const host = modal.querySelector('#share-card-preview');
+    if (host) host.innerHTML = '<div style="color:#8a93a3;font-size:12px;padding-top:140px;text-align:center;">Building the card...</div>';
     modal.style.display = 'flex';
+    if (host) {
+      const c = await Reviews._cardCanvas(r);
+      c.style.width = '100%'; c.style.height = '100%'; c.style.display = 'block';
+      host.innerHTML = ''; host.appendChild(c);
+    }
   },
 
   closeShareModal() {
@@ -551,92 +573,9 @@ REALTOR® | eXp Realty`
     const r = Reviews.all.find(x => x.id === reviewId);
     if (!r) return;
 
-    const fullName = r.clients?.full_name || 'Client';
-    const parts = fullName.trim().split(/\s+/).filter(Boolean);
-    const displayName = parts.length >= 2 ? `${parts[0]} ${parts[parts.length-1].charAt(0)}.` : (parts[0] || 'Client');
-    const stars = '★'.repeat(r.overall_stars||5);
-    const property = r.property_address || '';
-    const closedDate = r.submitted_at ? new Date(r.submitted_at).toLocaleString('en-US',{month:'short',year:'numeric'}) : '';
-    const comment = r.comments || `Communication: ${r.communication}. Knowledge: ${r.knowledge}. Negotiation: ${r.negotiation}. Would refer: ${r.would_refer}.`;
-    const agentName = (currentAgent?.full_name || currentAgent?.name || 'Maxwell Midodzi');
-
-    // Render to 1080×1080 canvas
-    const canvas = document.createElement('canvas');
-    canvas.width = 1080; canvas.height = 1080;
-    const ctx = canvas.getContext('2d');
-
-    // Background gradient
-    const bg = ctx.createLinearGradient(0, 0, 1080, 1080);
-    bg.addColorStop(0, '#0A0E14'); bg.addColorStop(1, '#1A2030');
-    ctx.fillStyle = bg; ctx.fillRect(0, 0, 1080, 1080);
-
-    // Radial accents
-    const r1 = ctx.createRadialGradient(216, 0, 0, 216, 0, 540);
-    r1.addColorStop(0, 'rgba(204,120,92,.30)'); r1.addColorStop(1, 'rgba(204,120,92,0)');
-    ctx.fillStyle = r1; ctx.fillRect(0, 0, 1080, 1080);
-    const r2 = ctx.createRadialGradient(864, 1080, 0, 864, 1080, 540);
-    r2.addColorStop(0, 'rgba(91,91,214,.22)'); r2.addColorStop(1, 'rgba(91,91,214,0)');
-    ctx.fillStyle = r2; ctx.fillRect(0, 0, 1080, 1080);
-
-    // CLIENT REVIEW tag + stars
-    ctx.fillStyle = '#CC785C';
-    ctx.font = 'bold 22px -apple-system, system-ui, Segoe UI, sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillText('CLIENT REVIEW', 80, 130);
-    ctx.fillStyle = '#F59E0B';
-    ctx.font = '64px -apple-system, system-ui, sans-serif';
-    ctx.textAlign = 'right';
-    ctx.fillText(stars, 1000, 145);
-    ctx.textAlign = 'left';
-
-    // Big quote mark
-    ctx.fillStyle = 'rgba(204,120,92,.30)';
-    ctx.font = '240px Georgia, serif';
-    ctx.fillText('\u201C', 70, 320);
-
-    // Quote body — wrapped
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = '500 52px Georgia, "Times New Roman", serif';
-    const lines = Reviews._wrap(ctx, comment, 920).slice(0, 7);
-    let y = 380;
-    for (const ln of lines) { ctx.fillText(ln, 80, y); y += 70; }
-
-    // Signature
-    y = Math.max(y + 30, 720);
-    ctx.fillStyle = '#CC785C';
-    ctx.font = 'bold 34px -apple-system, system-ui, sans-serif';
-    ctx.fillText('— ' + displayName, 80, y);
-    y += 38;
-    ctx.fillStyle = '#9CA3AF';
-    ctx.font = '22px -apple-system, system-ui, sans-serif';
-    const propLine = property + (closedDate ? ` · Closed ${closedDate}` : '');
-    ctx.fillText(propLine, 80, y);
-
-    // Divider
-    const divY = 900;
-    const divGrad = ctx.createLinearGradient(80, divY, 1000, divY);
-    divGrad.addColorStop(0, '#CC785C'); divGrad.addColorStop(1, 'rgba(204,120,92,0)');
-    ctx.fillStyle = divGrad; ctx.fillRect(80, divY, 920, 2);
-
-    // Agent block
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = '800 40px -apple-system, system-ui, sans-serif';
-    ctx.fillText(agentName, 80, divY + 55);
-    ctx.fillStyle = '#9CA3AF';
-    ctx.font = '600 18px -apple-system, system-ui, sans-serif';
-    ctx.fillText('REALTOR® · eXp REALTY', 80, divY + 88);
-
-    // Verified badge
-    ctx.fillStyle = '#CC785C';
-    ctx.font = 'bold 18px -apple-system, system-ui, sans-serif';
-    const badgeText = 'VERIFIED REVIEW';
-    const tw = ctx.measureText(badgeText).width;
-    const padX = 22, badgeW = tw + padX*2, badgeH = 50;
-    const bx = 1000 - badgeW, by = divY + 35;
-    ctx.strokeStyle = '#CC785C'; ctx.lineWidth = 2;
-    if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(bx, by, badgeW, badgeH, 12); ctx.stroke(); }
-    else { ctx.strokeRect(bx, by, badgeW, badgeH); }
-    ctx.fillText(badgeText, bx + padX, by + 32);
+    if (!r.consent_to_publish) return;
+    const displayName = ReviewCard.displayName(r.clients?.full_name, r.display_name);
+    const canvas = await Reviews._cardCanvas(r);
 
     // Output
     canvas.toBlob(async (blob) => {
