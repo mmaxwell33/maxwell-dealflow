@@ -1047,6 +1047,7 @@ const Pipeline = {
     }
 
     if (typeof DealFile !== 'undefined') await DealFile.load(Pipeline.all);
+    if (typeof Share !== 'undefined') await Share.loadAll();
 
     Pipeline.render(Pipeline.all);
   },
@@ -3059,7 +3060,7 @@ const Pipeline = {
           ${(d.deal_side || 'buy') !== 'sell' ? dateField('Sale of their home','🏡',`pl-sale-${d.id}`,d.sale_condition_date) : ''}
         </div>
         ${!isClosed && !isFell ? `<button class="btn btn-primary btn-block" style="margin-bottom:8px;" onclick="Pipeline.saveDates('${d.id}')">Save Dates</button>` : ''}
-        ${typeof DealFile !== 'undefined' ? DealFile.lineHTML(d) : ''}
+        ${typeof DealFile !== 'undefined' ? DealFile.lineHTML(d) : ''}${typeof Share !== 'undefined' ? Share.lineHTML(d) : ''}
         <!-- Only the decisions that move the deal stay on the card; everything
              else sits behind "More" so a card is scannable instead of a wall of
              thirteen buttons. -->
@@ -3079,6 +3080,7 @@ const Pipeline = {
           ${!isClosed && !isFell ? `<button class="btn btn-outline btn-sm" style="border-color:var(--accent);color:var(--accent);" onclick="Reviews.requestPreClose('${d.id}')">📨 Pre-closing Check-in</button>` : ''}
           ${!isClosed && !isFell && d.deal_side !== 'sell' ? `<button class="btn btn-outline btn-sm" style="border-color:var(--accent);color:var(--accent);" onclick="WelcomeHome.open('${d.id}')">🏡 Welcome Home</button>` : ''}
           <button class="btn btn-outline btn-sm" onclick="Pipeline.openChecklist('${d.id}')">☑️ Checklist</button>
+          <button class="btn btn-outline btn-sm" onclick="Share.open('${d.id}')">📣 Make a post</button>
           <button class="btn btn-outline btn-sm" onclick="Pipeline.sharePortal('${d.id}')">🔗 Portal</button>
           <button class="btn btn-outline btn-sm" style="border-color:var(--accent);color:var(--accent);" onclick="Pipeline.inviteStakeholder('${d.id}')">👥 Add Stakeholder</button>
           <button class="btn btn-outline btn-sm" style="border-color:var(--accent);color:var(--accent);" onclick="Pipeline.openDocs('${d.id}')">📄 Docs</button>
@@ -3290,7 +3292,7 @@ const Pipeline = {
       <div style="font-size:13px;margin-bottom:4px;">💰 Build value: <strong>${App.fmtMoney(d.offer_amount)}</strong></div>
       ${d.closing_date ? `<div style="font-size:13px;margin-bottom:10px;">📅 Est. possession: <strong>${App.fmtDate(d.closing_date)}</strong></div>` : '<div style="margin-bottom:10px;"></div>'}
       ${isClosed || isFell ? '' : Pipeline._newBuildFinancingBlock(d)}
-      ${typeof DealFile !== 'undefined' ? DealFile.lineHTML(d) : ''}
+      ${typeof DealFile !== 'undefined' ? DealFile.lineHTML(d) : ''}${typeof Share !== 'undefined' ? Share.lineHTML(d) : ''}
       <div style="display:flex;gap:6px;flex-wrap:wrap;border-top:1px solid var(--border);padding-top:8px;">
         ${isClosed || isFell ? '' : `
         <button class="btn btn-sm" style="background:var(--accent);color:#fff;" onclick="Pipeline.openBuildDetail('${d.id}')">🏗️ Manage Build</button>
@@ -3301,6 +3303,7 @@ const Pipeline = {
       </div>
       <div id="pl-more-${d.id}" style="display:none;gap:6px;flex-wrap:wrap;margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);">
         <button class="btn btn-outline btn-sm" style="border-color:var(--accent);color:var(--accent);" onclick="WelcomeHome.open('${d.id}')">🏡 Welcome Home</button>
+        <button class="btn btn-outline btn-sm" onclick="Share.open('${d.id}')">📣 Make a post</button>
         <button class="btn btn-outline btn-sm" onclick="Pipeline.sharePortal('${d.id}')">🔗 Portal</button>
         <button class="btn btn-outline btn-sm" style="border-color:var(--accent);color:var(--accent);" onclick="Pipeline.inviteStakeholder('${d.id}')">👥 Add Stakeholder</button>
         <button class="btn btn-outline btn-sm" style="border-color:var(--accent);color:var(--accent);" onclick="Pipeline.openDocs('${d.id}')">📄 Docs</button>

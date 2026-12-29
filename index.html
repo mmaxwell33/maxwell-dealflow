@@ -85,6 +85,9 @@
   <script defer src="js/reviewcard.js?v=2"></script>
   <script defer src="js/reviews.js?v=3"></script>
   <script defer src="js/marketing.js?v=8"></script>
+  <script defer src="js/sharerules.js"></script>
+  <script defer src="js/sharecard.js"></script>
+  <script defer src="js/share.js"></script>
   <script defer src="js/briefing.js"></script>
 </head>
 <body>
@@ -479,7 +482,7 @@
           <div class="qa-label">Ask Claude AI</div>
           <div class="qa-sub">Smart assistant</div>
         </div>
-        <div class="quick-action qa-blue" onclick="Marketing.openComposer()">
+        <div class="quick-action qa-blue" onclick="Share.open()">
           <div class="qa-icon">📣</div>
           <div class="qa-label">Create a post</div>
           <div class="qa-sub">Just Sold / Accepted</div>
@@ -1142,14 +1145,14 @@
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;flex-wrap:wrap;gap:10px;">
         <div>
           <div style="font-size:18px;font-weight:800;">📣 Marketing</div>
-          <div style="font-size:12px;color:var(--text2);margin-top:2px;">Your accepted &amp; sold deals, ready to turn into a post. You always review &amp; edit before sharing.</div>
-        </div>
-        <div style="display:flex;gap:8px;">
-          <button class="btn btn-primary btn-sm" onclick="Marketing.openComposer()">＋ New post</button>
-          <button class="btn btn-outline btn-sm" onclick="Marketing.loadFolder()">🔄 Refresh</button>
         </div>
       </div>
-      <div id="marketing-folder" style="margin-top:14px;"></div>
+      <div id="share-tab" style="margin-top:10px;max-width:640px;"></div>
+      <details style="margin-top:26px;max-width:640px;" ontoggle="if(this.open)Marketing.loadFolder()">
+        <summary style="cursor:pointer;font-size:13px;color:var(--text2);">Old post maker</summary>
+        <button class="btn btn-outline btn-sm" style="margin-top:10px;" onclick="Marketing.openComposer()">＋ New post</button>
+        <div id="marketing-folder" style="margin-top:14px;"></div>
+      </details>
     </div>
 
     <div id="screen-reviews" class="screen" style="padding:16px;">
