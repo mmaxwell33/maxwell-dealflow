@@ -1,7 +1,8 @@
 // js/gatherings.js
 // Client get-togethers (Step 9). Lives inside the Calendar screen.
 //
-//   Invite clients: event details -> tick clients -> preview -> Approvals.
+//   Invite clients: tick clients or add someone new (inviteguests.js), event
+//   details -> preview -> Approvals.
 //   One email per household, each with its own reply link (rsvp.html).
 //   The event card shows who is coming and the headcount.
 //
@@ -266,9 +267,9 @@ const Gatherings = {
       : 'Please let me know if you can make it. One tap is all it takes:';
     const rows = [['Event', ev.title], ['Date', Gatherings.longDate(date)], ['Time', Gatherings.clock(time)], ['Place', ev.place_name], ['Address', ev.address]];
     if (ev.note) rows.push(['Good to know', ev.note]);
-    const btns = [[many ? "We'll be there" : "I'll be there", 'yes', '#15803d']];
-    if (ev.plus_one) btns.push([many ? "We'll be there with a guest" : "I'll be there with a guest", 'yes_plus_one', '#1a6ef5']);
-    btns.push(["Can't make it", 'no', '#6b7280']);
+    const btns = [[many ? "We'll be there" : "I'll be there", 'yes']];
+    if (ev.plus_one) btns.push([many ? "We'll be there with a guest" : "I'll be there with a guest", 'yes_plus_one']);
+    btns.push(["Can't make it", 'no']);
     const stop = Gatherings.stopLink(stopToken);
     // The usual signature normally carries all of this. Add it when it does not.
     const sig = tpl.signatureHTML(agent.raw);
@@ -277,17 +278,39 @@ const Gatherings = {
 
     const body = `Hi ${hi},\n\n${intro}\n\n${rows.map(([k, v]) => `${k}: ${v}`).join('\n')}\nMap: ${Gatherings.mapUrl(ev)}\n\n${ask}\n\n${btns.map(([l, a]) => `${l}: ${Gatherings.link(token, a)}`).join('\n')}\n\nI hope to see you there.\n\nBest regards,\n\n${agent.name}\neXp Realty\n${agent.phone}\n${Gatherings.OFFICE}\n\nStop event invites: ${stop}`;
 
+    // An invitation card, so it never looks like a viewing confirmation. Tables
+    // and inline styles only, for Gmail and Outlook.
+    const serif = "Georgia,'Times New Roman',serif", navy = '#0F1A3C', sans = 'Arial,Helvetica,sans-serif';
+    const look = { yes: `background:${navy};color:#ffffff;border:2px solid ${navy};`, yes_plus_one: `background:#ffffff;color:${navy};border:2px solid ${navy};`, no: 'background:#ffffff;color:#5b6070;border:2px solid #d5d0c4;' };
+    const line = (k, v) => `<p style="margin:0 0 4px;font:700 11px ${sans};letter-spacing:2px;text-transform:uppercase;color:#8a6a1f;">${k}</p><p style="margin:0 0 20px;font:400 19px/1.4 ${serif};color:${navy};">${v}</p>`;
     const html = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${tpl.styles()}</style></head><body>
-      <p>Hi ${e(hi)},</p>
-      <p>${e(intro)}</p>
-      <table class="dt">${rows.map(([k, v]) => `<tr><td class="label">${e(k)}</td><td class="value">${k === 'Event' ? `<strong>${e(v)}</strong>` : e(v).replace(/\n/g, '<br>')}${k === 'Address' ? `<br><a href="${Gatherings.mapUrl(ev)}" target="_blank" style="color:#1a6ef5;">Open map</a>` : ''}</td></tr>`).join('')}</table>
-      <p>${e(ask)}</p>
-      ${btns.map(([l, a, bg]) => `<a href="${e(Gatherings.link(token, a))}" target="_blank" style="display:block;max-width:340px;text-align:center;background:${bg};color:#ffffff;text-decoration:none;font-size:16px;font-weight:600;padding:14px 20px;border-radius:8px;margin:0 0 10px;">${e(l)}</a>`).join('\n      ')}
-      <p style="margin-top:18px;">I hope to see you there.</p>
-      <p>Best regards,</p>
-      ${sig}
-      <p style="font-size:12px;color:#6b7280;line-height:1.6;margin:18px 0 0;">${full ? '' : `${e(agent.name)}, eXp Realty, ${e(agent.phone)}<br>${e(Gatherings.OFFICE)}<br>`}<a href="${e(stop)}" target="_blank" style="color:#6b7280;">Stop event invites</a></p>
-      ${tpl.disclaimerHTML()}
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#F6F1E7" style="background:#F6F1E7;"><tr><td align="center" style="padding:24px 12px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#ffffff" style="max-width:560px;background:#ffffff;">
+        <tr><td bgcolor="${navy}" style="background:${navy};padding:12px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="border:1px solid #E3C77B;padding:34px 18px;">
+            <p style="margin:0 0 12px;font:700 12px ${sans};letter-spacing:3px;text-transform:uppercase;color:#E3C77B;">${kind === 'invite' ? "You're invited" : 'Can you make it?'}</p>
+            <h1 style="margin:0;font:400 32px/1.2 ${serif};color:#ffffff;">${e(ev.title)}</h1>
+          </td></tr></table></td></tr>
+        <tr><td style="padding:28px 24px 8px;font:400 16px/1.6 ${sans};color:#2b2f3a;">
+          <p style="margin:0 0 14px;">Hi ${e(hi)},</p>
+          <p style="margin:0;">${e(intro)}</p></td></tr>
+        <tr><td align="center" style="padding:24px 24px 4px;text-align:center;">
+          ${line('When', `${e(Gatherings.longDate(date))}<br>${e(Gatherings.clock(time))}`)}
+          ${line('Where', `${e(ev.place_name)}<br><span style="font:400 15px/1.5 ${sans};color:#4a4f5e;">${e(ev.address)}</span><br><a href="${Gatherings.mapUrl(ev)}" target="_blank" style="font:700 14px ${sans};color:${navy};">Open map</a>`)}
+          ${ev.note ? line('Good to know', `<span style="font:400 15px/1.5 ${sans};color:#4a4f5e;">${e(ev.note).replace(/\n/g, '<br>')}</span>`) : ''}
+        </td></tr>
+        <tr><td align="center" style="padding:0 24px 24px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="border-top:1px solid #e6dfcf;padding-top:22px;">
+          <p style="margin:0 0 16px;font:400 15px/1.6 ${sans};color:#2b2f3a;">${e(ask)}</p>
+          ${btns.map(([l, a]) => `<a href="${e(Gatherings.link(token, a))}" target="_blank" style="display:block;max-width:320px;text-align:center;${look[a]}text-decoration:none;font:700 16px ${sans};padding:14px 16px;margin:0 auto 10px;">${e(l)}</a>`).join('\n          ')}
+        </td></tr></table></td></tr>
+        <tr><td style="padding:0 24px 24px;font:400 15px/1.6 ${sans};color:#2b2f3a;">
+          <p style="margin:0 0 12px;">I hope to see you there.</p>
+          <p style="margin:0;">Best regards,</p>
+          ${sig}
+          <p style="font-size:12px;color:#6b7280;line-height:1.6;margin:18px 0 0;">${full ? '' : `${e(agent.name)}, eXp Realty, ${e(agent.phone)}<br>${e(Gatherings.OFFICE)}<br>`}<a href="${e(stop)}" target="_blank" style="color:#6b7280;">Stop event invites</a></p>
+          ${tpl.disclaimerHTML()}
+        </td></tr>
+      </table></td></tr></table>
     </body></html>`;
     return { subject, body, html };
   },
@@ -377,7 +400,10 @@ const Gatherings = {
     Gatherings._w = { id: ev?.id || null };
     App.openModal(`
       <div class="modal-title gth-pop">🍽️ ${ev ? 'Edit get-together' : 'Invite clients'}</div>
-      ${ev ? '' : `<details class="gth-paste">
+      ${ev ? '' : `<div class="gth-h">Who would you like to invite?</div>
+      <div id="gt-people"><div class="gth-sub">Loading your clients...</div></div>
+      <div class="gth-h">Event details</div>
+      <details class="gth-paste">
         <summary>📋 Paste reservation</summary>
         <textarea class="form-input" id="gt-paste" rows="4" placeholder="Paste the restaurant's confirmation here"></textarea>
         <button class="btn btn-outline btn-sm" id="gt-read" style="margin-top:8px;" onclick="Gatherings.fillFromPaste()">Fill in the details</button>
@@ -403,11 +429,23 @@ const Gatherings = {
       <div id="gt-clash"></div>
       <div id="gt-msg" class="gth-msg"></div>
       <div class="gth-two">
-        <button class="btn btn-primary" id="gt-next" onclick="Gatherings.saveForm()">Next: pick clients</button>
+        <button class="btn btn-primary" id="gt-next" onclick="Gatherings.saveForm()">${ev ? 'Next: pick clients' : 'Preview the email'}</button>
         <button class="btn btn-outline" onclick="App.closeModal()">Cancel</button>
-      </div>`);
+      </div>
+      ${ev ? '' : `<button class="btn btn-outline btn-block" style="margin-top:8px;" onclick="Gatherings.saveForm(true)">Save the event, invite people later</button>`}`);
     PlacePicker.mount();
-    if (ev) Gatherings.checkClash();
+    if (ev) Gatherings.checkClash(); else Gatherings._people();
+  },
+
+  // The client list, inside the new event form
+  async _people() {
+    const mine = Gatherings._w, got = await Gatherings._loadRows(null);
+    const box = document.getElementById('gt-people');
+    if (!box || Gatherings._w !== mine) return;
+    if (!got) { box.innerHTML = '<div class="gth-warn">Could not load your clients. <button class="btn btn-outline btn-sm" onclick="Gatherings._people()">Try again</button></div>'; return; }
+    Object.assign(mine, got);
+    box.innerHTML = Gatherings._peopleHTML();
+    Gatherings.renderRows();
   },
 
   touch(el) { el.classList.remove('gth-filled'); },
@@ -488,11 +526,12 @@ const Gatherings = {
       note: s('note') || null, plus_one: !!f.plus_one, rsvp_by: f.rsvp_by || null } };
   },
 
-  async saveForm() {
+  async saveForm(later) {
     const g = id => document.getElementById(id)?.value || '';
     const r = Gatherings.checkForm({ title: g('gt-title'), date: g('gt-date'), time: g('gt-time'), place_name: g('gt-place'), address: g('gt-address'),
       note: g('gt-note'), plus_one: document.getElementById('gt-plus')?.checked, rsvp_by: g('gt-by') }, Gatherings.dateOf());
     if (r.error) { Gatherings._msg(r.error); return; }
+    if (!Gatherings._w.id && !later && !Gatherings._w.sel?.size) { Gatherings._msg('Choose at least one person to invite, or save the event for later.'); return; }
     const btn = document.getElementById('gt-next'); if (btn) btn.disabled = true;
     const w = Gatherings._w;
     // Invites already waiting in Approvals carry the old details, so an edit
@@ -503,7 +542,10 @@ const Gatherings = {
     if (error) { if (btn) btn.disabled = false; Gatherings._msg('Could not save: ' + error.message); return; }
     await Calendar.refresh();
     if (!Gatherings._event(data.id)) Gatherings.events.push(data);
-    Gatherings.openPicker(data.id);
+    if (w.id) { Gatherings.openPicker(data.id); return; }
+    if (later) { Gatherings.show(data.id); App.toast('Event saved. Tap Invite clients on it when you are ready.'); return; }
+    w.id = data.id;
+    Gatherings.preview();
   },
 
   async _pullQueued(eventId) {
@@ -529,26 +571,37 @@ const Gatherings = {
     const ev = Gatherings._event(eventId);
     if (!ev) return;
     App.openModal('<div class="modal-title gth-pop">Pick clients</div><div class="gth-sub">Loading your clients...</div>');
+    const got = await Gatherings._loadRows(eventId);
+    if (!got) { App.toast('Could not load your clients. Try again.', 'var(--red)'); App.closeModal(); return; }
+    Gatherings._w = { id: eventId, ...got };
+    Gatherings.renderPicker();
+  },
+
+  // Everyone who could be invited, with the usual people ticked for a first
+  // invite. eventId is null while the event is still being typed.
+  async _loadRows(eventId) {
     const a = currentAgent.id;
     const [cl, co, pi] = await Promise.all([
       db.from('clients').select('id, full_name, email, status, client_type, is_guest, linked_client_id, email_consent, consent_expires_at, event_invites_off, event_stop_token').eq('agent_id', a).order('full_name'),
       db.from('client_contacts').select('client_id, name, email').eq('role', 'co_buyer'),
       db.from('pipeline').select('client_id, stage, status, closing_date, deal_side').eq('agent_id', a),
     ]);
-    if (cl.error || co.error || pi.error) { App.toast('Could not load your clients. Try again.', 'var(--red)'); App.closeModal(); return; }
+    if (cl.error || co.error || pi.error) return null;
     const today = Gatherings.dateOf();
     const live = Gatherings._liveFor('Event Invite');
     const already = new Set(Gatherings._invitesOf(eventId).filter(i => i.sent_at || i.status !== 'invited' || live.has(i.id)).map(i => i.client_id));
+    const mine = new Set(Gatherings._invitesOf(eventId).map(i => i.client_id));
     const rows = Gatherings.households(cl.data, co.data).map(h => {
       const f = Gatherings.facts(h, pi.data);
       let d = Gatherings.decide(h, f, today);
       if (h.clientIds.some(id => already.has(id))) d = { ok: false, tick: false, label: 'Already invited' };
+      // Chosen before, but the event was edited so their invite was taken back
+      else if (!d.ok && !d.noEmail && !h.off && h.clientIds.some(id => mine.has(id))) d = { ok: true, tick: false, label: 'Not sent yet' };
       return { h, f, d };
     });
     const first = !Gatherings._invitesOf(eventId).length;
-    Gatherings._w = { id: eventId, rows, filter: 'all', q: '', archived: false,
+    return { rows, clients: cl.data, filter: 'all', q: '', archived: false,
       sel: new Set(first ? rows.filter(r => r.d.ok && r.d.tick).map(r => r.h.id) : []), drop: new Set() };
-    Gatherings.renderPicker();
   },
 
   _lastEvent() {
@@ -556,19 +609,32 @@ const Gatherings = {
       .sort((a, b) => b.starts_at.localeCompare(a.starts_at))[0] || null;
   },
 
-  renderPicker() {
-    const w = Gatherings._w, ev = Gatherings._event(w.id), last = Gatherings._lastEvent();
+  // My clients or someone new, shared by the form and the picker
+  _peopleHTML() {
+    const w = Gatherings._w, last = Gatherings._lastEvent();
     const skipped = w.rows.filter(r => r.d.noEmail && r.h.client.status !== 'Archived').length;
-    App.openModal(`
-      <div class="modal-title gth-pop">Who would you like to invite?</div>
-      <div class="gth-sub">${Gatherings.esc(ev.title)}, ${Gatherings.esc(Gatherings.longDate(Gatherings.dateOf(ev.starts_at)))}</div>
+    return `<div class="gth-chips" style="margin:8px 0 4px;">
+        <button type="button" class="cl-chip" id="gt-who-mine" aria-pressed="true" onclick="InviteGuests.show(false)">👤 My clients</button>
+        <button type="button" class="cl-chip" id="gt-who-new" aria-pressed="false" onclick="InviteGuests.show(true)">＋ Someone new</button></div>
+      ${InviteGuests.html()}
+      <div id="gt-mine">
       ${last ? `<button class="btn btn-outline btn-sm" style="margin:8px 0;" onclick="Gatherings.fromLast()">Start from last event's guest list</button>` : ''}
       <input class="form-input" id="gt-q" type="search" placeholder="Search clients" style="margin:8px 0;" value="${Gatherings.esc(w.q)}" oninput="Gatherings._w.q=this.value;Gatherings.renderRows()">
       <div class="gth-chips" id="gt-chips"></div>
-      <div class="gth-bar"><label class="gth-tick" style="margin:0;"><input type="checkbox" id="gt-all" onchange="Gatherings.tickAll(this.checked)"> Select all shown</label><strong id="gt-count"></strong></div>
+      <div class="gth-bar"><label class="gth-tick" style="margin:0;"><input type="checkbox" id="gt-all" onchange="Gatherings.tickAll(this.checked)"> Select all shown</label><span><strong id="gt-count"></strong> <button type="button" class="btn btn-outline btn-sm" style="margin-left:6px;" onclick="Gatherings._w.sel.clear();Gatherings.renderRows()">Clear</button></span></div>
       <div class="gth-list" id="gt-rows"></div>
       ${skipped ? `<div class="gth-sub">${skipped} client${skipped === 1 ? ' has' : 's have'} no email address and will be skipped.</div>` : ''}
-      <label class="gth-tick"><input type="checkbox" ${w.archived ? 'checked' : ''} onchange="Gatherings._w.archived=this.checked;Gatherings.renderRows()"> Show archived</label>
+      <label class="gth-tick"><input type="checkbox" id="gt-arch" ${w.archived ? 'checked' : ''} onchange="Gatherings._w.archived=this.checked;Gatherings.renderRows()"> Show archived</label>
+      </div>
+      <div class="gth-sub" id="gt-chosen" style="margin-bottom:12px;"></div>`;
+  },
+
+  renderPicker() {
+    const ev = Gatherings._event(Gatherings._w.id);
+    App.openModal(`
+      <div class="modal-title gth-pop">Who would you like to invite?</div>
+      <div class="gth-sub">${Gatherings.esc(ev.title)}, ${Gatherings.esc(Gatherings.longDate(Gatherings.dateOf(ev.starts_at)))}</div>
+      ${Gatherings._peopleHTML()}
       <div class="gth-two">
         <button class="btn btn-primary" id="gt-prev" onclick="Gatherings.preview()">Preview the email</button>
         <button class="btn btn-outline" onclick="App.closeModal()">Finish later</button>
@@ -598,6 +664,9 @@ const Gatherings = {
   updateCount() {
     const w = Gatherings._w, n = w.sel.size;
     const c = document.getElementById('gt-count'); if (c) c.textContent = `${n} selected`;
+    const names = w.rows.filter(r => w.sel.has(r.h.id)).map(r => r.h.members[0].name);
+    const ch = document.getElementById('gt-chosen');
+    if (ch) ch.textContent = n ? `Inviting ${n}: ${names.slice(0, 6).join(', ')}${n > 6 ? ` and ${n - 6} more` : ''}` : 'No one is chosen yet.';
     const b = document.getElementById('gt-prev'); if (b) b.disabled = !n;
     const ok = Gatherings._shown().filter(r => r.d.ok), all = document.getElementById('gt-all');
     if (all) { const t = ok.filter(r => w.sel.has(r.h.id)).length; all.checked = ok.length > 0 && t === ok.length; all.indeterminate = t > 0 && t < ok.length; }
@@ -639,7 +708,7 @@ const Gatherings = {
       <button class="btn btn-primary btn-block" id="gt-queue" onclick="Gatherings.queueInvites()">Send ${list.length} invite${list.length === 1 ? '' : 's'} to Approvals</button>
       <button class="btn btn-outline btn-block" style="margin-top:8px;" onclick="Gatherings.renderPicker()">Back to the list</button>
       <div class="gth-sub" style="text-align:center;margin-top:6px;">Nothing goes out until you approve it.</div>`);
-    document.getElementById('gt-frame').srcdoc = m.html.replace('</head>', '<style>body{padding:4px 14px!important;}</style></head>');
+    document.getElementById('gt-frame').srcdoc = m.html.replace('</head>', '<style>body{padding:0!important;}</style></head>');
   },
 
   async queueInvites() {
@@ -650,6 +719,7 @@ const Gatherings = {
     let done = 0; const failed = [];
     for (const p of list) {
       Gatherings._msg(`Preparing ${done + failed.length + 1} of ${list.length}...`, 'var(--text2)');
+      if (!await InviteGuests.save(p.client)) { failed.push(p.people[0]); continue; }
       const { data: inv, error } = await db.from('client_event_invites').upsert({
         agent_id: currentAgent.id, event_id: ev.id, client_id: p.client.id, names: Gatherings.joinNames(p.people), party_size: p.people.length,
       }, { onConflict: 'event_id,client_id' }).select('id, token').single();
@@ -740,6 +810,7 @@ const Gatherings = {
       .gth-stat{text-align:center;background:var(--bg);border-radius:10px;padding:10px 4px;} .gth-stat strong{display:block;font-size:22px;} .gth-stat span{font-size:11.5px;color:var(--text2);}
       .gth-who{font-size:12.5px;color:var(--text2);margin-top:8px;line-height:1.6;} .gth-who summary{cursor:pointer;color:var(--accent2);font-weight:600;}
       .gth-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;}
+      .gth-h{font-size:15px;font-weight:700;color:var(--text1);margin:16px 0 8px;} #gt-people .gth-list{max-height:34vh;}
       .gth-two{display:grid;grid-template-columns:1fr 1fr;gap:8px;} .gth-two>*{min-width:0;}
       .gth-paste{border:1px dashed var(--border);border-radius:10px;padding:10px 12px;margin-bottom:14px;} .gth-paste summary{cursor:pointer;font-weight:600;font-size:13px;} .gth-paste textarea{margin-top:8px;}
       .gth-filled{border-color:#EAB308!important;box-shadow:0 0 0 2px rgba(234,179,8,.3);}
