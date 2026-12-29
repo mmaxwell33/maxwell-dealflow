@@ -197,7 +197,7 @@ const YearReview = {
   css() {
     if (Share.$('year-css')) return;
     const s = document.createElement('style'); s.id = 'year-css';
-    s.textContent = `.yr-strip{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;padding:2px 0 8px;} .yr-strip canvas{width:210px;flex:0 0 210px;height:auto;border-radius:10px;scroll-snap-align:start;}
+    s.textContent = `#yr-save:disabled{opacity:.45;cursor:not-allowed;} .yr-strip{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;padding:2px 0 8px;} .yr-strip canvas{width:210px;flex:0 0 210px;height:auto;border-radius:10px;scroll-snap-align:start;}
       .yr-row{border-bottom:1px solid var(--border);padding:6px 0;} .yr-pick{display:flex;align-items:center;gap:10px;min-height:40px;font-size:15px;cursor:pointer;color:var(--text);} .yr-pick input{width:20px;height:20px;margin:0;flex-shrink:0;} .yr-pick span{flex:1;} .yr-pick b{text-align:right;}
       .yr-tip{font-size:13px;color:#EAB308;margin:0 0 4px 30px;line-height:1.4;} body.theme-light .yr-tip{color:#92400E;} .yr-row details{margin-left:30px;} .yr-row summary{font-size:13px;color:var(--accent2);cursor:pointer;padding:6px 0;}
       .yr-row ul{list-style:none;margin:0 0 8px;padding:0;max-height:240px;overflow-y:auto;} .yr-row li{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:6px 0;border-top:1px solid var(--border);color:var(--text);} .yr-row li small{display:block;color:var(--text2);} .yr-row li em{font-style:normal;color:var(--text2);text-align:right;flex-shrink:0;max-width:45%;}`;
