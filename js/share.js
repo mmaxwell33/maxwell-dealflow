@@ -340,7 +340,7 @@ ${c.settings.caption_rules ? `His own rules, which come first on style:\n${Share
     if (Share.$('sh-zoom')) Share.$('sh-zoom').value = 100;
     Share.paint(); Share.recheck();
   },
-  // Clear the box only after the photo is read: Safari drops the file otherwise
+  // Clear the box afterwards, so picking the same photo again still counts
   async upload(el) { const f = el.files?.[0]; if (f) { await Share.usePhoto(f); el.value = ''; } },
   async dealPhotos() {
     const w = Share._w, box = Share.$('sh-photos'); box.innerHTML = '<div class="sh-sub">Looking...</div>';
