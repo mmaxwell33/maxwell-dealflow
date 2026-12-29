@@ -97,6 +97,26 @@ describe('who can be invited', () => {
   });
 });
 
+describe('the client dropdown', () => {
+  const rows = rowsFor([person('a'), person('b', { linked_client_id: 'a' }), person('c', { email_consent: 'none' }), person('d', { status: 'Archived' }), person('e', { client_type: 'seller' })], [],
+    [{ client_id: 'a', stage: 'Closed', closing_date: '2026-06-01', deal_side: 'buy' }]);
+  const list = (sel = [], last = []) => plain(G.choices(rows, new Set(sel), new Set(last)));
+  test('a couple is one choice, and someone who cannot be invited is greyed out with the reason', () => {
+    expect(list().clients).toEqual([{ id: 'a', off: false, text: 'Person a and Person b' }, { id: 'c', off: true, text: 'Person c (no email consent on file)' }, { id: 'e', off: false, text: 'Person e' }]);
+    expect(list().archived.map(x => x.id)).toEqual(['d']);
+  });
+  test('someone already chosen is no longer offered, alone or in a group', () => {
+    const l = list(['a'], ['a', 'e']);
+    expect(l.clients.map(x => x.id)).toEqual(['c', 'e']);
+    expect(l.groups.find(g => g.key === 'past')).toBeUndefined();
+    expect(l.groups.find(g => g.key === 'last').ids).toEqual(['e']);
+  });
+  test('a group never adds someone locked or archived', () => {
+    for (const g of list().groups) { expect(g.ids).not.toContain('c'); expect(g.ids).not.toContain('d'); }
+    expect(list().groups.find(g => g.key === 'usual').ids).toEqual(['a', 'e']);
+  });
+});
+
 describe('the email', () => {
   test('has the details, one button per answer, and an event-only stop link', () => {
     const m = mail();

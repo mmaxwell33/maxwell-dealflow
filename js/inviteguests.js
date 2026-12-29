@@ -26,7 +26,7 @@ const InviteGuests = {
       if (row.d.label === 'Already invited') return { error: `${who} is already invited.` };
       if (row.d.noEmail) return { error: `That email is on your list with ${who}, who has no email address saved. Add it to ${who} first.` };
       if (!row.d.ok && !f.ok) return { error: 'Tick the box to confirm they are happy to get this invite.' };
-      return { row, unlock: !row.d.ok, say: `That email is on your list as ${who}, so ${who} is ticked.` };
+      return { row, unlock: !row.d.ok, say: `That email is on your list as ${who}, so ${who} is added.` };
     }
     if (!f.ok) return { error: 'Tick the box to confirm they are happy to get this invite.' };
     return { row: InviteGuests.row(name, email) };
@@ -69,11 +69,10 @@ const InviteGuests = {
     if (r.error) { say(r.error, 'var(--red)'); return; }
     if (!w.rows.includes(r.row)) w.rows.unshift(r.row);
     if (r.unlock) r.row.d = { ok: true, tick: true, label: 'You confirmed' };
-    if (r.row.h.client.status === 'Archived') { w.archived = true; const a = g('gt-arch'); if (a) a.checked = true; }
-    w.sel.add(r.row.h.id); w.filter = 'all'; w.q = ''; g('gt-q').value = '';
+    w.sel.add(r.row.h.id);
     Gatherings.renderRows();
     ['gt-new-name', 'gt-new-email'].forEach(id => { g(id).value = ''; }); g('gt-new-ok').checked = false;
-    say(r.say || `${r.row.h.members[0].name} is added. Add another, or go back to My clients to see the list.`, 'var(--green)');
+    say(r.say || `${r.row.h.members[0].name} is added.`, 'var(--green)');
   },
 
   // Saves a new person just before their invite is queued. A second try after a

@@ -1,7 +1,7 @@
 // js/gatherings.js
 // Client get-togethers (Step 9). Lives inside the Calendar screen.
 //
-//   Invite clients: tick clients or add someone new (inviteguests.js), event
+//   Invite clients: choose clients from a dropdown or add someone new (inviteguests.js), event
 //   details -> preview -> Approvals.
 //   One email per household, each with its own reply link (rsvp.html).
 //   The event card shows who is coming and the headcount.
@@ -577,8 +577,7 @@ const Gatherings = {
     Gatherings.renderPicker();
   },
 
-  // Everyone who could be invited, with the usual people ticked for a first
-  // invite. eventId is null while the event is still being typed.
+  // Everyone who could be invited. No one is chosen to start with. eventId is null while the event is still being typed.
   async _loadRows(eventId) {
     const a = currentAgent.id;
     const [cl, co, pi] = await Promise.all([
@@ -599,9 +598,7 @@ const Gatherings = {
       else if (!d.ok && !d.noEmail && !h.off && h.clientIds.some(id => mine.has(id))) d = { ok: true, tick: false, label: 'Not sent yet' };
       return { h, f, d };
     });
-    const first = !Gatherings._invitesOf(eventId).length;
-    return { rows, clients: cl.data, filter: 'all', q: '', archived: false,
-      sel: new Set(first ? rows.filter(r => r.d.ok && r.d.tick).map(r => r.h.id) : []), drop: new Set() };
+    return { rows, clients: cl.data, sel: new Set(), drop: new Set() };
   },
 
   _lastEvent() {
@@ -611,22 +608,13 @@ const Gatherings = {
 
   // My clients or someone new, shared by the form and the picker
   _peopleHTML() {
-    const w = Gatherings._w, last = Gatherings._lastEvent();
-    const skipped = w.rows.filter(r => r.d.noEmail && r.h.client.status !== 'Archived').length;
     return `<div class="gth-chips" style="margin:8px 0 4px;">
         <button type="button" class="cl-chip" id="gt-who-mine" aria-pressed="true" onclick="InviteGuests.show(false)">👤 My clients</button>
         <button type="button" class="cl-chip" id="gt-who-new" aria-pressed="false" onclick="InviteGuests.show(true)">＋ Someone new</button></div>
       ${InviteGuests.html()}
-      <div id="gt-mine">
-      ${last ? `<button class="btn btn-outline btn-sm" style="margin:8px 0;" onclick="Gatherings.fromLast()">Start from last event's guest list</button>` : ''}
-      <input class="form-input" id="gt-q" type="search" placeholder="Search clients" style="margin:8px 0;" value="${Gatherings.esc(w.q)}" oninput="Gatherings._w.q=this.value;Gatherings.renderRows()">
-      <div class="gth-chips" id="gt-chips"></div>
-      <div class="gth-bar"><label class="gth-tick" style="margin:0;"><input type="checkbox" id="gt-all" onchange="Gatherings.tickAll(this.checked)"> Select all shown</label><span><strong id="gt-count"></strong> <button type="button" class="btn btn-outline btn-sm" style="margin-left:6px;" onclick="Gatherings._w.sel.clear();Gatherings.renderRows()">Clear</button></span></div>
-      <div class="gth-list" id="gt-rows"></div>
-      ${skipped ? `<div class="gth-sub">${skipped} client${skipped === 1 ? ' has' : 's have'} no email address and will be skipped.</div>` : ''}
-      <label class="gth-tick"><input type="checkbox" id="gt-arch" ${w.archived ? 'checked' : ''} onchange="Gatherings._w.archived=this.checked;Gatherings.renderRows()"> Show archived</label>
-      </div>
-      <div class="gth-sub" id="gt-chosen" style="margin-bottom:12px;"></div>`;
+      <div id="gt-mine"><select class="form-input" id="gt-pick" aria-label="Choose a client" onchange="Gatherings.pick(this.value)"></select></div>
+      <div class="gth-bar"><strong id="gt-count" role="status"></strong><button type="button" class="btn btn-outline btn-sm" id="gt-clear" onclick="Gatherings._w.sel.clear();Gatherings.renderRows()">Clear</button></div>
+      <div class="gth-list" id="gt-rows"></div>`;
   },
 
   renderPicker() {
@@ -642,49 +630,58 @@ const Gatherings = {
     Gatherings.renderRows();
   },
 
-  _shown() { const w = Gatherings._w; return w.rows.filter(r => Gatherings.matches(r, w.filter, w.q, w.archived)); },
+  // What the dropdown offers: people not chosen yet, then groups to add in one
+  // go. Someone who cannot be invited is listed with the reason, but greyed out.
+  choices(rows, sel, lastIds) {
+    const left = rows.filter(r => !sel.has(r.h.id)), live = r => r.h.client.status !== 'Archived';
+    const one = r => ({ id: r.h.id, off: !r.d.ok, text: Gatherings.joinNames(r.h.members.map(m => m.name)) + (r.d.label && !(r.d.ok && r.d.label === 'New') ? ` (${r.d.label.toLowerCase()})` : '') });
+    const group = (key, text, f) => ({ key, text, ids: left.filter(r => r.d.ok && f(r)).map(r => r.h.id) });
+    return {
+      clients: left.filter(live).map(one), archived: left.filter(r => !live(r)).map(one),
+      groups: [
+        group('last', "Last event's guest list", r => r.h.clientIds.some(id => lastIds.has(id))),
+        group('usual', 'Active clients and recent closings', r => r.d.tick),
+        ...Gatherings.FILTERS.filter(([k]) => k !== 'all').map(([k, l]) => group(k, l, r => Gatherings.matches(r, k, '', false))),
+      ].filter(g => g.ids.length),
+    };
+  },
+  _choices() {
+    const last = Gatherings._lastEvent(), w = Gatherings._w;
+    return Gatherings.choices(w.rows, w.sel, new Set(last ? Gatherings._invitesOf(last.id).map(i => i.client_id) : []));
+  },
+  // v: "c|<household>" for one person, "g|<group>" for a group
+  pick(v) {
+    const s = Gatherings._w.sel, id = v.slice(2);
+    if (v.startsWith('c|')) s.add(id);
+    else if (v.startsWith('g|')) (Gatherings._choices().groups.find(g => g.key === id)?.ids || []).forEach(x => s.add(x));
+    Gatherings.renderRows();
+  },
+  unpick(id) { Gatherings._w.sel.delete(id); Gatherings.renderRows(); },
 
+  // Fills the dropdown and the list of people chosen under it
   renderRows() {
     const w = Gatherings._w, e = Gatherings.esc, box = document.getElementById('gt-rows');
     if (!box) return;
-    document.getElementById('gt-chips').innerHTML = Gatherings.FILTERS.map(([k, l]) =>
-      `<button class="cl-chip" aria-pressed="${w.filter === k}" onclick="Gatherings._w.filter='${k}';Gatherings.renderRows()">${l}<span class="cl-chip-count">${w.rows.filter(r => Gatherings.matches(r, k, '', w.archived)).length}</span></button>`).join('');
-    const shown = Gatherings._shown();
-    box.innerHTML = shown.map(r => {
-      const on = w.sel.has(r.h.id);
-      return `<div class="gth-row${r.d.ok ? '' : ' off'}">
-        <label><input type="checkbox" data-hh="${e(r.h.id)}" ${on ? 'checked' : ''} ${r.d.ok ? '' : 'disabled'} onchange="Gatherings.tick(this)">
-          <span><strong>${e(r.h.members[0].name || 'No name')}</strong>${r.d.label ? `<em>${e(r.d.label)}</em>` : ''}${r.h.client.status === 'Archived' ? '<em>Archived</em>' : ''}<small>${e(r.h.email || '')}</small></span></label>
-        ${r.d.ok ? r.h.members.slice(1).map(m => `<label class="sub"><input type="checkbox" data-member="${e(m.key)}" ${w.drop.has(r.h.id + '|' + m.key) ? '' : 'checked'} onchange="Gatherings.tickMember('${e(r.h.id)}', this)"><span>${e(m.name)} <small style="display:inline;">on the same invite</small></span></label>`).join('') : ''}
+    const c = Gatherings._choices(), n = w.sel.size;
+    const opts = (label, list) => (list.length ? `<optgroup label="${label}">${list.join('')}</optgroup>` : '');
+    const person = x => `<option value="c|${e(x.id)}" ${x.off ? 'disabled' : ''}>${e(x.text)}</option>`;
+    document.getElementById('gt-pick').innerHTML = `<option value="">${n ? 'Add another client' : 'Choose a client'}</option>`
+      + opts('Clients', c.clients.map(person)) + opts('Archived clients', c.archived.map(person))
+      + opts('Add a whole group', c.groups.map(g => `<option value="g|${e(g.key)}">${e(g.text)} (${g.ids.length})</option>`));
+    box.innerHTML = w.rows.filter(r => w.sel.has(r.h.id)).map(r => {
+      const name = e(r.h.members[0].name || 'No name');
+      return `<div class="gth-row">
+        <div class="gth-one"><span><strong>${name}</strong>${r.d.label ? `<em>${e(r.d.label)}</em>` : ''}<small>${e(r.h.email)}</small></span>
+          <button type="button" class="gth-x" aria-label="Remove ${name}" onclick="Gatherings.unpick('${e(r.h.id)}')">✕</button></div>
+        ${r.h.members.slice(1).map(m => `<label class="sub"><input type="checkbox" data-member="${e(m.key)}" ${w.drop.has(r.h.id + '|' + m.key) ? '' : 'checked'} onchange="Gatherings.tickMember('${e(r.h.id)}', this)"><span>${e(m.name)} <small style="display:inline;">on the same invite</small></span></label>`).join('')}
       </div>`;
-    }).join('') || '<div class="gth-sub" style="padding:14px;">No clients match.</div>';
-    Gatherings.updateCount();
-  },
-
-  updateCount() {
-    const w = Gatherings._w, n = w.sel.size;
-    const c = document.getElementById('gt-count'); if (c) c.textContent = `${n} selected`;
-    const names = w.rows.filter(r => w.sel.has(r.h.id)).map(r => r.h.members[0].name);
-    const ch = document.getElementById('gt-chosen');
-    if (ch) ch.textContent = n ? `Inviting ${n}: ${names.slice(0, 6).join(', ')}${n > 6 ? ` and ${n - 6} more` : ''}` : 'No one is chosen yet.';
+    }).join('');
+    box.style.display = n ? '' : 'none';
+    document.getElementById('gt-count').textContent = n ? `Inviting ${n}` : 'No one is chosen yet.';
+    document.getElementById('gt-clear').style.display = n ? '' : 'none';
     const b = document.getElementById('gt-prev'); if (b) b.disabled = !n;
-    const ok = Gatherings._shown().filter(r => r.d.ok), all = document.getElementById('gt-all');
-    if (all) { const t = ok.filter(r => w.sel.has(r.h.id)).length; all.checked = ok.length > 0 && t === ok.length; all.indeterminate = t > 0 && t < ok.length; }
   },
-  tick(el) { const s = Gatherings._w.sel; el.checked ? s.add(el.dataset.hh) : s.delete(el.dataset.hh); Gatherings.updateCount(); },
   tickMember(hid, el) { const k = hid + '|' + el.dataset.member, d = Gatherings._w.drop; el.checked ? d.delete(k) : d.add(k); },
-  tickAll(on) {
-    const s = Gatherings._w.sel;
-    Gatherings._shown().filter(r => r.d.ok).forEach(r => on ? s.add(r.h.id) : s.delete(r.h.id));
-    Gatherings.renderRows();
-  },
-  fromLast() {
-    const w = Gatherings._w, ids = new Set(Gatherings._invitesOf(Gatherings._lastEvent().id).map(i => i.client_id));
-    w.sel = new Set(w.rows.filter(r => r.d.ok && r.h.clientIds.some(id => ids.has(id))).map(r => r.h.id));
-    Gatherings.renderRows();
-    App.toast(`${w.sel.size} from last time ticked. Change anyone you like.`);
-  },
-
   // The invites to queue: one per household, one address each
   plan(rows, sel, drop) {
     const seen = new Set();
@@ -821,6 +818,8 @@ const Gatherings = {
       .gth-list{max-height:44vh;overflow-y:auto;border:1px solid var(--border);border-radius:10px;}
       .gth-row{border-bottom:1px solid var(--border);padding:10px 12px;} .gth-row:last-child{border-bottom:none;} .gth-row.off{opacity:.55;}
       .gth-row label{display:flex;gap:10px;align-items:center;cursor:pointer;font-size:14px;color:var(--text1);} .gth-row label.sub{margin:9px 0 0 29px;font-size:13px;}
+      .gth-one{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px;color:var(--text1);} .gth-row label.sub{margin-left:0;}
+      .gth-x{flex-shrink:0;width:36px;height:36px;border-radius:8px;border:1px solid var(--border);background:none;color:var(--text2);font-size:15px;cursor:pointer;}
       .gth-row span{min-width:0;} .gth-row small{display:block;font-size:12px;color:var(--text2);overflow-wrap:anywhere;} .gth-row em{font-style:normal;font-size:11.5px;color:#EAB308;margin-left:8px;}
       /* On a phone the app's bottom menu sits above pop-ups and would cover the buttons */
       @media(max-width:768px){body:has(#modal-overlay.open .gth-pop) :is(#mobile-bottom-nav,#mobile-fab){display:none!important;}}
