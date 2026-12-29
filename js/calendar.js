@@ -16,6 +16,7 @@ const Calendar = {
     { key: 'walkthrough',   label: 'Walkthrough',  icon: '🚶' },
     { key: 'closing',       label: 'Closing',      icon: '🔑' },
     { key: 'builder_visit', label: 'Builder Visit',icon: '🏗️' },
+    { key: 'client_event',  label: 'Get-togethers',icon: '🍽️' },
   ],
 
   _loadPrefs() {
@@ -162,6 +163,9 @@ const Calendar = {
       });
     });
 
+    // Client get-togethers (gatherings.js)
+    if (typeof Gatherings !== 'undefined') events.push(...await Gatherings.load());
+
     Calendar._events = events.sort((a,b) => a.date.localeCompare(b.date));
   },
 
@@ -172,6 +176,7 @@ const Calendar = {
       b.classList.toggle('active', b.dataset.view === view);
     });
     Calendar._renderFilterChips();
+    if (typeof Gatherings !== 'undefined') Gatherings.renderCards();
     if (view === 'month') Calendar._renderMonth();
     else                  Calendar._renderList();
   },
@@ -242,7 +247,7 @@ const Calendar = {
         <div class="cal-date-num${isTd?' cal-today-num':''}">${day}</div>`;
       const show  = evs.slice(0,2);
       const extra = evs.length - 2;
-      show.forEach(e => { html += `<div class="cal-chip cal-chip-${e.type}">${e.label}</div>`; });
+      show.forEach(e => { html += `<div class="cal-chip cal-chip-${e.type}">${e.gatheringId ? App.esc(e.label) : e.label}</div>`; });
       if (extra > 0) html += `<div class="cal-chip-more">+${extra}</div>`;
       html += `</div>`;
     }
@@ -301,7 +306,7 @@ const Calendar = {
     return `<div class="cal-upcm-item cal-upcm-${e.type}">
       <div class="cal-dot cal-dot-${e.type}" style="flex-shrink:0;margin-top:3px;"></div>
       <div style="flex:1;min-width:0;">
-        <div class="cal-upcm-label">${e.icon} ${e.label}</div>
+        <div class="cal-upcm-label">${e.icon} ${e.gatheringId ? App.esc(e.label) : e.label}</div>
         <div class="cal-upcm-meta">${App.esc(e.client)}${e.sub ? ' · ' + App.esc(e.sub.split(',')[0]) : ''}${e.time ? ' · ⏰ ' + e.time : ''}</div>
       </div>
       ${hideDate ? '' : `<div class="cal-upcm-date">${App.fmtDate(e.date)}</div>`}
@@ -350,10 +355,11 @@ const Calendar = {
         <div class="cal-day-ev" style="display:flex;align-items:flex-start;gap:8px;">
           <div class="cal-dot cal-dot-${e.type}" style="flex-shrink:0;margin-top:4px;"></div>
           <div style="flex:1;min-width:0;">
-            <div style="font-size:14px;font-weight:700;">${e.icon} ${e.label}</div>
+            <div style="font-size:14px;font-weight:700;">${e.icon} ${e.gatheringId ? App.esc(e.label) : e.label}</div>
             <div style="font-size:12px;color:var(--text2);">${App.esc(e.client)}${e.sub ? ' · ' + App.esc(e.sub) : ''}${e.time ? ' · ⏰ ' + e.time : ''}</div>
           </div>
           ${e.meetingId ? `<button class="btn btn-outline btn-sm" style="border-color:var(--red);color:var(--red);flex-shrink:0;padding:2px 10px;" title="Delete meeting" onclick="Meetings.delete('${e.meetingId}')">🗑️</button>` : ''}
+          ${e.gatheringId ? `<button class="btn btn-outline btn-sm" style="flex-shrink:0;" onclick="Gatherings.show('${e.gatheringId}')">Open</button>` : ''}
         </div>`).join('')}
       </div>
     `);

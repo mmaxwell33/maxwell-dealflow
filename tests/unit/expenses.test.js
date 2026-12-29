@@ -15,8 +15,8 @@ const E = ctx.E;
 const plain = v => JSON.parse(JSON.stringify(v));
 
 describe('categories match everywhere', () => {
-  test('screen, Gmail reader and migration 135 use the same list', () => {
-    const sql = readFileSync(new URL('../../supabase/migrations/135_expenses.sql', import.meta.url), 'utf8');
+  test('screen, Gmail reader and migration 141 use the same list', () => {
+    const sql = readFileSync(new URL('../../supabase/migrations/141_client_gatherings.sql', import.meta.url), 'utf8');
     const fromSql = [...sql.match(/category IN \(([\s\S]*?)\)\)/)[1].matchAll(/'([a-z_]+)'/g)].map(m => m[1]);
     expect(plain(E.CATEGORIES)).toEqual(R.CATEGORIES);
     expect(fromSql).toEqual(R.CATEGORIES);

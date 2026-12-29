@@ -15,12 +15,12 @@
 // tests/unit/expenses.test.js.
 
 const Expenses = {
-  // Must match migration 135 and scan-receipts/receiptrules.js
-  CATEGORIES: ['brokerage_fees', 'dues_licence', 'marketing', 'client_gifts', 'meals',
+  // Must match migration 141 and scan-receipts/receiptrules.js
+  CATEGORIES: ['brokerage_fees', 'dues_licence', 'marketing', 'client_gifts', 'client_entertainment', 'meals',
     'vehicle', 'phone_internet', 'software', 'other'],
   LABELS: {
     brokerage_fees: 'Brokerage fees', dues_licence: 'Dues and licence', marketing: 'Marketing',
-    client_gifts: 'Client gifts', meals: 'Meals', vehicle: 'Vehicle', phone_internet: 'Phone and internet',
+    client_gifts: 'Client gifts', client_entertainment: 'Client entertainment', meals: 'Meals', vehicle: 'Vehicle', phone_internet: 'Phone and internet',
     software: 'Software', other: 'Other',
   },
   MODEL: 'claude-opus-5',
@@ -236,7 +236,8 @@ const Expenses = {
   },
 
   // A paper receipt: store the file, read it, and add a card to review
-  async addReceipt(input) {
+  // preset: { category, event_id } when it comes from an event card
+  async addReceipt(input, preset = {}) {
     const file = input?.files?.[0];
     if (input) input.value = '';
     if (!file) return;
@@ -274,7 +275,7 @@ const Expenses = {
       amount, hst_paid: hst !== null && amount !== null && hst <= amount ? hst : 0,
       category: Expenses.CATEGORIES.includes(read.category) ? read.category : 'other',
       note: String(read.note || '').trim().slice(0, 200) || null,
-      receipt_path: path, receipt_name: file.name,
+      receipt_path: path, receipt_name: file.name, ...preset,
     };
     const { error } = await db.from('expenses').insert(row);
     if (error) { Expenses.msg('Could not add it: ' + error.message, 'var(--red)'); return; }
@@ -290,7 +291,7 @@ const Expenses = {
       date: { type: 'string', description: 'Purchase date, YYYY-MM-DD. Empty if not shown.' },
       total: { type: 'string', description: 'Total paid including tax, digits and decimal point only. Empty if not shown.' },
       hst: { type: 'string', description: 'HST or GST/HST shown, digits only. Empty if none.' },
-      category: { type: 'string', enum: ['brokerage_fees', 'dues_licence', 'marketing', 'client_gifts', 'meals', 'vehicle', 'phone_internet', 'software', 'other'] },
+      category: { type: 'string', enum: ['brokerage_fees', 'dues_licence', 'marketing', 'client_gifts', 'client_entertainment', 'meals', 'vehicle', 'phone_internet', 'software', 'other'] },
       note: { type: 'string', description: 'One short line of what was bought. Empty if unclear.' },
     },
     required: ['vendor', 'date', 'total', 'hst', 'category', 'note'],

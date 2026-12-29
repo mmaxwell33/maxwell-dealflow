@@ -78,6 +78,7 @@
   <script defer src="js/portal-traffic.js"></script>
   <script defer src="js/tracker.js"></script>
   <script defer src="js/ai.js"></script>
+  <script defer src="js/gatherings.js"></script>
   <script defer src="js/calendar.js"></script>
   <script defer src="js/reviewcard.js?v=2"></script>
   <script defer src="js/reviews.js?v=3"></script>
@@ -1059,17 +1060,20 @@
             <span id="cal-month-label" style="font-size:14px;font-weight:700;min-width:140px;text-align:center;"></span>
             <button class="btn btn-outline btn-sm" onclick="Calendar.next()" id="cal-next-btn">Next ›</button>
           </div>
-          <div style="display:flex;gap:6px;">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <button class="btn btn-outline btn-sm cal-view-btn active" data-view="month" onclick="Calendar.setView('month')">📅 Month</button>
             <button class="btn btn-outline btn-sm cal-view-btn" data-view="list" onclick="Calendar.setView('list')">📋 List</button>
             <button class="btn btn-outline btn-sm" onclick="Calendar.goToday()">Today</button>
             <button class="btn btn-primary btn-sm" onclick="Meetings.openForm()">🏗️ Builder Meeting</button>
             <button class="btn btn-primary btn-sm" onclick="Appointments.openForm()">📍 Appointment</button>
+            <button class="btn btn-primary btn-sm" onclick="Gatherings.openForm()">🍽️ Invite clients</button>
           </div>
         </div>
         <!-- PR #30: event-type filter chips -->
         <div id="cal-filter-chips" class="cal-filter-chips" role="group" aria-label="Filter by event type"></div>
       </div>
+      <!-- Client get-togethers (gatherings.js) -->
+      <div id="cal-gatherings"></div>
       <!-- Calendar content (month grid or list) -->
       <div id="calendar-content" class="card" style="padding:12px;margin-bottom:14px;"></div>
       <!-- Upcoming events strip (shown in month view) -->

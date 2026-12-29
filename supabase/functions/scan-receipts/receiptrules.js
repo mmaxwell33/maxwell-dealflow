@@ -2,9 +2,9 @@
 // Plain JavaScript shared by scan-receipts (index.ts) and the vitest tests
 // (tests/unit/receiptrules.test.js), so there is no second copy.
 
-// Must match the CHECK list in migration 135 and js/expenses.js
+// Must match the CHECK list in migration 141 and js/expenses.js
 export const CATEGORIES = [
-  'brokerage_fees', 'dues_licence', 'marketing', 'client_gifts', 'meals',
+  'brokerage_fees', 'dues_licence', 'marketing', 'client_gifts', 'client_entertainment', 'meals',
   'vehicle', 'phone_internet', 'software', 'other',
 ];
 
@@ -76,7 +76,7 @@ export const READ_SCHEMA = {
     date: { type: 'string', description: 'Purchase or invoice date, YYYY-MM-DD. Empty if not stated.' },
     total: { type: 'string', description: 'Total paid including tax, digits and decimal point only, e.g. "112.99". Empty if not stated.' },
     hst: { type: 'string', description: 'HST or GST/HST amount on the receipt, digits only. Empty if none shown.' },
-    category: { type: 'string', enum: CATEGORIES, description: 'Best fit for a real estate agent: brokerage_fees, dues_licence (board/association dues, licence), marketing (ads, signs, photos, print), client_gifts, meals, vehicle (gas, parking, repairs), phone_internet, software (apps, subscriptions), other.' },
+    category: { type: 'string', enum: CATEGORIES, description: 'Best fit for a real estate agent: brokerage_fees, dues_licence (board/association dues, licence), marketing (ads, signs, photos, print), client_gifts, client_entertainment (hosting clients at a dinner or event), meals, vehicle (gas, parking, repairs), phone_internet, software (apps, subscriptions), other.' },
     note: { type: 'string', description: 'One short line of what was bought. Empty if unclear.' },
   },
   required: ['is_receipt', 'vendor', 'date', 'total', 'hst', 'category', 'note'],

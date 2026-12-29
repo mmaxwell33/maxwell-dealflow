@@ -2604,7 +2604,8 @@ CONFIDENTIALITY NOTICE: This email is confidential and intended only for the nam
     // is the per-email override.
     try {
       const roster = (typeof Clients !== 'undefined' && Array.isArray(Clients.all)) ? Clients.all : [];
-      const principal = clientId ? roster.find(c => c.id === clientId) : null;
+      // Event invites (gatherings.js) go to one household only, never copied
+      const principal = clientId && !type.startsWith('Event ') ? roster.find(c => c.id === clientId) : null;
       const to = (clientEmail || '').trim().toLowerCase();
       if (principal && !principal.is_guest && to && to === (principal.email || '').trim().toLowerCase()) {
         const already = new Set([to, ...String(ccEmail || '').split(',')
@@ -2665,7 +2666,7 @@ CONFIDENTIALITY NOTICE: This email is confidential and intended only for the nam
     // Anything asking a client for a review or a check-in ALWAYS waits for
     // Maxwell. These go out asking a favour and are judged as his voice, so they
     // must never leave on an auto-approve rule, whatever they get renamed to.
-    const neverAuto = /review|check-in|checkin|feedback|testimonial/.test(t);
+    const neverAuto = /review|check-in|checkin|feedback|testimonial/.test(t) || t.startsWith('event ');
     const shouldAuto = !neverAuto && !restyled && (
       (ap.viewing  && (t.startsWith('viewing') || t.startsWith('post-viewing'))) ||
       (ap.offer    && t.includes('offer')) ||
@@ -2681,6 +2682,8 @@ CONFIDENTIALITY NOTICE: This email is confidential and intended only for the nam
     }
     // Update badge
     Notify.updateBadge();
+    // Part of a big batch: the caller sends one alert for all of them
+    if (extraContext && extraContext.quiet) return true;
     // ── PUSH NOTIFICATION TO AGENT ──────────────────────────────────────
     App.pushNotify(
       `📬 Action Required: ${type}`,

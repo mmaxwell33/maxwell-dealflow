@@ -266,14 +266,14 @@ const Approvals = {
   },
 
   _alsoCopyFor(item) {
-    if (!item || ['Agent Update', 'Agent Delete', 'Agent Welcome'].includes(item.approval_type)) return null;
+    if (!item || String(item.approval_type).startsWith('Event ') || ['Agent Update', 'Agent Delete', 'Agent Welcome'].includes(item.approval_type)) return null;
     const p = Approvals._alsoCopy[(item.client_email || '').trim().toLowerCase()];
     return p && p.email.toLowerCase() !== (item.client_email || '').trim().toLowerCase() ? p : null;
   },
 
   // Fresh lookup at send time, by the client's own address.
   async _alsoCopyFresh(item) {
-    if (!item || ['Agent Update', 'Agent Delete', 'Agent Welcome'].includes(item.approval_type)) return null;
+    if (!item || String(item.approval_type).startsWith('Event ') || ['Agent Update', 'Agent Delete', 'Agent Welcome'].includes(item.approval_type)) return null;
     const to = (item.client_email || '').trim().toLowerCase();
     if (!to || !currentAgent?.id) return null;
     try {
@@ -738,7 +738,8 @@ const Approvals = {
         }
 
         // ── BATCH AUTO-APPROVE — fan out to siblings with same batch_id ────────
-        if (item.batch_id) {
+        // _fanOut: a batch is already being sent, so its emails must not ask again
+        if (item.batch_id && !Approvals._fanOut) {
           try {
             const { data: siblings } = await db.from('approval_queue')
               .select('id')
@@ -748,12 +749,14 @@ const Approvals = {
               .neq('id', id);
             if (siblings?.length && confirm(`This is part of a batch send to ${siblings.length + 1} recipients total.\n\nApprove the other ${siblings.length} recipient${siblings.length>1?'s':''} too?\n\n• OK = send to everyone in the batch\n• Cancel = send only to ${item.client_name}`)) {
               App.toast(`📨 Sending to ${siblings.length} more recipient${siblings.length>1?'s':''}…`, 'var(--accent2)');
+              Approvals._fanOut = true;
               for (const sib of siblings) {
                 // Recursive call — each sibling gets full send pipeline (dedup is skipped via batch siblings sharing subject is OK because we're triggering by ID)
                 await Approvals.approve(sib.id);
               }
             }
           } catch (batchErr) { console.warn('Batch fan-out failed:', batchErr); }
+          finally { Approvals._fanOut = false; }
         }
 
         Approvals.load();

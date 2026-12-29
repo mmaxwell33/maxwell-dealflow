@@ -1141,6 +1141,7 @@ const Clients = {
       ${c.price_range ? `<div class="activity-row"><span style="font-size:18px;">💰</span><div><div class="activity-title">Budget</div><div class="activity-meta">${c.price_range}</div></div></div>` : ''}
       ${c.city ? `<div class="activity-row"><span style="font-size:18px;">📍</span><div><div class="activity-title">Area</div><div class="activity-meta">${c.city}</div></div></div>` : ''}
       ${c.notes ? `<div class="card2" style="margin-top:12px;padding:12px;"><div style="font-size:11px;color:var(--text2);margin-bottom:4px;">NOTES</div><div style="font-size:13px;">${c.notes}</div></div>` : ''}
+      <div id="client-events-${c.id}"></div>
       ${Clients.prefillCardHTML(c)}
       ${finHTML}
       ${c.is_guest ? `<div style="margin-top:12px;">${Clients.guestCardHTML(c)}</div>` : Clients.proxyCardHTML(c)}
@@ -1164,6 +1165,7 @@ const Clients = {
       </div>
     `);
     if (typeof ClientDocs !== 'undefined') ClientDocs.load(id);
+    if (typeof Gatherings !== 'undefined') Gatherings.clientLine(id);
   },
 
   // Transfer a client into your mortgage broker's lane (e.g. their other broker

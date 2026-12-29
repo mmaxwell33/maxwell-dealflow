@@ -22,6 +22,7 @@ import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { secretKey } from '../_shared/keys.ts';
 import { requireScheduler } from '../_shared/scheduler-only.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { queueEventEmails } from './eventrules.js';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -743,6 +744,11 @@ CONFIDENTIALITY NOTICE: This email is confidential and intended only for the nam
   // Add to summary
   (summary as any).stakeholder_nudges_sent = nudgesQueued;
   (summary as any).stakeholder_alerts     = alertsLogged;
+
+  // Client get-togethers: day-before reminder and thank-you, queued only (Step 9)
+  try {
+    (summary as any).events = await queueEventEmails(supabase, agentMap, new Date());
+  } catch (e) { summary.errors.push(`events: ${(e as Error).message}`); }
 
   return new Response(JSON.stringify(summary), {
     status: 200,

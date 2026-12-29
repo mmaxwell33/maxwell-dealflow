@@ -124,6 +124,7 @@ function buildRawMime(opts: {
       // subject — no client changes needed.
       const subj = opts.subject || '';
       const icsName = /appointment/i.test(subj) ? 'appointment.ics'
+        : /^You're invited/i.test(subj) ? 'event.ics'
         : /meeting/i.test(subj) ? 'meeting.ics'
         : 'viewing.ics';
       lines.push(`--${boundary}`);
