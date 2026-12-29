@@ -1046,6 +1046,8 @@ const Pipeline = {
         list.sort((a, b) => new Date(b.created_at) - new Date(a.created_at)));
     }
 
+    if (typeof DealFile !== 'undefined') await DealFile.load(Pipeline.all);
+
     Pipeline.render(Pipeline.all);
   },
 
@@ -3057,6 +3059,7 @@ const Pipeline = {
           ${(d.deal_side || 'buy') !== 'sell' ? dateField('Sale of their home','🏡',`pl-sale-${d.id}`,d.sale_condition_date) : ''}
         </div>
         ${!isClosed && !isFell ? `<button class="btn btn-primary btn-block" style="margin-bottom:8px;" onclick="Pipeline.saveDates('${d.id}')">Save Dates</button>` : ''}
+        ${typeof DealFile !== 'undefined' ? DealFile.lineHTML(d) : ''}
         <!-- Only the decisions that move the deal stay on the card; everything
              else sits behind "More" so a card is scannable instead of a wall of
              thirteen buttons. -->
@@ -3287,6 +3290,7 @@ const Pipeline = {
       <div style="font-size:13px;margin-bottom:4px;">💰 Build value: <strong>${App.fmtMoney(d.offer_amount)}</strong></div>
       ${d.closing_date ? `<div style="font-size:13px;margin-bottom:10px;">📅 Est. possession: <strong>${App.fmtDate(d.closing_date)}</strong></div>` : '<div style="margin-bottom:10px;"></div>'}
       ${isClosed || isFell ? '' : Pipeline._newBuildFinancingBlock(d)}
+      ${typeof DealFile !== 'undefined' ? DealFile.lineHTML(d) : ''}
       <div style="display:flex;gap:6px;flex-wrap:wrap;border-top:1px solid var(--border);padding-top:8px;">
         ${isClosed || isFell ? '' : `
         <button class="btn btn-sm" style="background:var(--accent);color:#fff;" onclick="Pipeline.openBuildDetail('${d.id}')">🏗️ Manage Build</button>
@@ -4835,6 +4839,7 @@ const Pipeline = {
     const modal = document.getElementById('room-modal');
     if (modal) modal.style.display = 'none';
     document.body.style.overflow = '';
+    if (typeof DealFile !== 'undefined') DealFile.refresh(Pipeline._roomId);
     Pipeline._roomId = null;
   },
 
@@ -6242,7 +6247,8 @@ REALTOR® · eXp Realty · (709) 325-0545`;
         <div style="flex:1;min-width:0;">
           <div style="font-size:12px;font-weight:700;color:var(--text);">${dt}</div>
           <div style="font-size:11px;color:var(--text2);">${App.esc(doc.file_name||'')} · ${sizeKB} KB</div>
-          <div style="font-size:10px;color:var(--accent2);margin-top:2px;">Visible to: ${visibleRoleIcons}</div>
+          <div style="font-size:10px;color:var(--accent2);margin-top:2px;">Allowed roles: ${visibleRoleIcons}</div>
+          <div data-share="${doc.id}"></div>
         </div>
         <div style="display:flex;gap:6px;flex-shrink:0;">
           <button class="btn btn-outline btn-sm" style="font-size:11px;padding:3px 8px;" onclick="Pipeline.viewDoc('${doc.id}')">👁 Open</button>
@@ -6254,7 +6260,7 @@ REALTOR® · eXp Realty · (709) 325-0545`;
     App.openModal(`
       <div class="modal-title">📄 Deal Documents</div>
       <div style="font-size:13px;color:var(--text2);margin-bottom:12px;">
-        Upload to <strong>${App.esc(d.client_name||'this deal')}</strong>. Stakeholders see only what their role allows.
+        Upload to <strong>${App.esc(d.client_name||'this deal')}</strong>. A document is on nobody's link until you turn it on.
       </div>
 
       <div style="background:rgba(15,23,42,0.06);border:1px dashed var(--accent);border-radius:10px;padding:12px;margin-bottom:14px;">
@@ -6279,9 +6285,11 @@ REALTOR® · eXp Realty · (709) 325-0545`;
       </div>
       ${docList || '<div style="text-align:center;padding:20px;color:var(--text3);font-size:12px;">No documents yet</div>'}
 
+      <div id="dealfile-extra"></div>
       <button class="btn btn-outline btn-block" style="margin-top:12px;" onclick="App.closeModal()">Done</button>
     `);
     setTimeout(() => Pipeline._refreshDocVisibilityHint(), 50);
+    if (typeof DealFile !== 'undefined') DealFile.mount(dealId);
   },
 
   _refreshDocVisibilityHint() {
@@ -6297,7 +6305,7 @@ REALTOR® · eXp Realty · (709) 325-0545`;
       if (r === 'client')          return '👤 Client';
       return r;
     });
-    hint.textContent = '👁  Visible to: ' + labels.join(' · ');
+    hint.textContent = 'If you turn it on: ' + labels.join(' · ');
   },
 
   async uploadDoc(dealId) {
@@ -6332,7 +6340,7 @@ REALTOR® · eXp Realty · (709) 325-0545`;
     if (dbErr) { msg.style.color='var(--red)'; msg.textContent='⚠️ ' + dbErr.message; return; }
 
     msg.style.color = 'var(--green)';
-    msg.textContent = '✅ Uploaded — stakeholders will see it on their portal.';
+    msg.textContent = '✅ Uploaded. Only you can see it until you turn it on.';
     setTimeout(() => Pipeline.openDocs(dealId), 800);  // re-render the modal
   },
 

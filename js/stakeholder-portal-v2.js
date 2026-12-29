@@ -115,53 +115,6 @@
     return { days, hours, mins };
   }
 
-  function deriveStatus(d){
-    const today = new Date().toISOString().slice(0,10);
-    const dClose = d.closing_date && d.closing_date.slice(0,10);
-    const dFin   = d.financing_deadline && d.financing_deadline.slice(0,10);
-
-    if(dClose && dClose < today){
-      return { kind:'good', icon:'\ud83c\udf89',
-               title:(d.role==='client' ? 'Congratulations \u2014 you closed!' : 'Deal closed'),
-               sub:'Your deal closed on '+fmtDate(dClose)+'.' };
-    }
-    const closeIn = daysUntil(dClose);
-    if(closeIn !== null && closeIn >= 0 && closeIn <= 7){
-      return { kind:'good', icon:'\u2705',
-               title:'You\u2019re on track to close on '+fmtDate(dClose),
-               sub:'All major milestones complete \u2014 just '+closeIn+' day'+(closeIn===1?'':'s')+' to go.' };
-    }
-    const finIn = daysUntil(dFin);
-    if(finIn !== null && finIn >= 0 && finIn <= 1){
-      return { kind:'warn', icon:'\u26a0\ufe0f',
-               title:'Financing deadline '+(finIn===0?'today':'tomorrow'),
-               sub:'Make sure your lender confirms before '+fmtDate(dFin)+'.' };
-    }
-    if(dClose){
-      return { kind:'good', icon:'\u2705',
-               title:'Your deal is in good standing',
-               sub:'Closing scheduled for '+fmtDate(dClose)+'.' };
-    }
-    return { kind:'good', icon:'\u2705',
-             title:'Your deal is active',
-             sub:'Maxwell is working on the next milestone.' };
-  }
-
-  function deriveNext(d, checklist){
-    const upcoming = (checklist||[]).filter(c => !c.completed && c.due_date);
-    if(!upcoming.length){
-      return 'No action needed from you right now \u2014 Maxwell will reach out when the next step is ready.';
-    }
-    const next = upcoming[0];
-    const due = next.due_date && next.due_date.slice(0,10);
-    const days = daysUntil(due);
-    if(days === null) return next.label+' coming up.';
-    if(days < 0)  return next.label+' was due '+fmtDate(due)+'. Maxwell will be in touch.';
-    if(days === 0) return next.label+' is happening today!';
-    if(days === 1) return next.label+' is scheduled for tomorrow.';
-    return next.label+' is scheduled for '+fmtDate(due)+' ('+days+' days from now).';
-  }
-
   async function loadAndRender(isRefresh){
     const data = await rpc('stakeholder_resolve', { p_token: token });
     if(!data || data.error){
@@ -215,78 +168,18 @@
     const isClient   = d.role === 'client';
     const greeting   = d.stakeholder_name ? 'Hi '+d.stakeholder_name.split(' ')[0] : 'Welcome';
     const fmtMoney   = d.offer_amount ? '$'+Number(d.offer_amount).toLocaleString() : null;
-    const status     = deriveStatus(d);
-    const nextSentence = deriveNext(d, checklist);
     const cd         = countdownTo(d.closing_date && d.closing_date.slice(0,10));
 
     let html = '';
 
     // Lightweight title (no hero image in Variant B)
     const portalHeader = 'Transaction Portal' + (isClient ? '' : ' \u00b7 ' + rolePretty);
-    html += '<h1 class="page-title">'+(d.property||'Your property')+
-            '<span>'+portalHeader+' \u00b7 '+greeting+(fmtMoney?' \u00b7 '+fmtMoney:'')+'</span></h1>';
+    html += '<h1 class="page-title">'+window.PortalNext.esc(d.property||'Your property')+
+            '<span>'+portalHeader+' \u00b7 '+window.PortalNext.esc(greeting)+(fmtMoney?' \u00b7 '+fmtMoney:'')+'</span></h1>';
 
-    // ============ PHASE 1: Smart status banner ============
-    html += '<div class="status-banner'+(status.kind==='warn'?' warn':'')+'">';
-    html += '<div class="status-banner-icon">'+status.icon+'</div>';
-    html += '<div class="status-banner-text"><strong>'+status.title+'</strong><span>'+status.sub+'</span></div>';
-    html += '</div>';
-
-    // ============ Status marquee — scrolling news-ticker style ============
-    // Reads from pipeline.stage (returned by stakeholder_resolve) and shows
-    // a stage-appropriate, warmly worded message that loops continuously.
-    var tickerMsg = (function(stage){
-      // NEW BUILD: use build-phase wording (pre-construction → financing →
-      // construction → walkthrough → possession), picked from the tracker's
-      // actual stage. Resale "inspection & paperwork" language doesn't fit a
-      // build, so new-build deals never fall through to the resale copy below.
-      if (d.is_new_build) {
-        if (stage === 'Fell Through') return '';
-        // Milestones decide this when they exist, so the banner and the bar
-        // below it can never tell the client two different stories.
-        var mp = buildProgress(d);
-        var bs = (mp ? mp.currentLabel : (d.build_stage || '')).toLowerCase();
-        // 'pre-construction' CONTAINS 'construction', so it has to be tested
-        // before the construction pattern. Without this the portal announced
-        // "Construction is underway" to a client whose ground had not been
-        // broken, which is the kind of wrong that gets repeated back to a
-        // builder.
-        var phase = /pre.?construction/.test(bs)                                              ? 'preconstruction'
-                  : (bs.indexOf('complete') > -1 || bs.indexOf('possession') > -1 || bs.indexOf('closing') > -1) ? 'done'
-                  : (bs.indexOf('walkthrough') > -1)                                          ? 'walkthrough'
-                  : /construction|framing|drywall|finishes|foundation|roofing/.test(bs)       ? 'construction'
-                  : (bs.indexOf('financing') > -1)                                            ? 'financing'
-                  : (bs.indexOf('condition') > -1)                                            ? 'conditions'
-                  :                                                                             'preconstruction';
-        var NB = {
-          done:            isClient ? '🎉 Your build is complete — congratulations and welcome home!'                       : '🎉 Build complete — possession stage.',
-          walkthrough:     isClient ? '🔑 Final walkthrough scheduled — you\'re almost home!'                               : '🔑 Final walkthrough scheduled — possession is near.',
-          construction:    isClient ? '🏗️ Construction is underway — foundation, framing, and finishes are progressing.'    : '🏗️ Construction underway — foundation, framing, and finishes in progress.',
-          financing:       isClient ? '🏦 Financing is in progress — approvals are being finalized.'                        : '🏦 Financing in progress — approvals being finalized.',
-          conditions:      isClient ? '📑 Closing preparation is underway — conditions and final paperwork are being handled.' : '📑 Closing prep underway — conditions and final paperwork in progress.',
-          preconstruction: isClient ? '📋 Pre-construction is underway — plans, permits, and design selections being finalized.' : '📋 Pre-construction — plans, permits, and design selections underway.'
-        };
-        return NB[phase] || NB.preconstruction;
-      }
-      if (isClient) {
-        if (stage === 'Closed')        return '🎉 Deal complete — congratulations and welcome home!';
-        if (stage === 'Fell Through')  return '';
-        if (stage === 'Walkthrough')   return '🔑 Closing is around the corner — final walkthrough scheduled. You\'re almost home!';
-        if (stage === 'Conditions')    return '📑 We\'re in the active phase — inspection, paperwork, and approvals being processed. Your agent will reach out as items resolve.';
-        if (stage === 'Accepted')      return '📋 Your deal is officially in motion. Initial paperwork is being handled — your agent will keep you updated.';
-        return '';
-      }
-      // Professional wording for non-client roles (lawyer / lender / inspector)
-      if (stage === 'Closed')        return '✅ Deal closed.';
-      if (stage === 'Fell Through')  return '';
-      if (stage === 'Walkthrough')   return '🔑 Final walkthrough scheduled — closing is near.';
-      if (stage === 'Conditions')    return '📑 Active phase — inspection, paperwork, and approvals in progress.';
-      if (stage === 'Accepted')      return '📋 Deal in motion — initial paperwork underway.';
-      return '';
-    })(d.stage);
-    if (tickerMsg) {
-      html += '<div class="deal-ticker"><span>'+tickerMsg+'</span></div>';
-    }
+    // The page reads: what happens next, timeline, documents, who to call, then
+    // everything else under "More details" (js/portalnext.js, Step 10).
+    const head = html; html = '';
 
     // ============ STAKEHOLDER LANE — role-specific call to action ============
     // Only renders for broker / inspector / lawyer / builder roles.
@@ -387,24 +280,19 @@
       html += '</div>';
     }
 
-    // ============ PHASE 1: What's next ============
-    html += '<div class="next-up">';
-    html += '<div class="next-up-label">\u23ed What\u2019s next</div>';
-    html += '<div class="next-up-text">'+nextSentence+'</div>';
-    html += '</div>';
-
     // ============ Two-column: Property details + Progress ============
     html += '<div class="grid">';
 
     html += '<div class="card"><h3>Property details</h3>';
-    html += row('Address',  d.property||'\u2014');
+    html += row('Address',  window.PortalNext.esc(d.property||'\u2014'));
     if(d.mls_number) html += row('MLS#', d.mls_number);
     html += row('Stage',    d.stage||'\u2014');
     if(fmtMoney) html += row('Offer amount', fmtMoney);
-    html += row('Closing',  fmtDate(d.closing_date));
-    html += row('Acceptance', fmtDate(d.acceptance_date));
+    if(d.closing_date) html += row('Closing',  fmtDate(d.closing_date));
+    if(d.acceptance_date) html += row('Acceptance', fmtDate(d.acceptance_date));
     html += '</div>';
 
+    if (['client','mortgage_broker','lawyer'].includes(d.role)) {
     html += '<div class="card"><h3>Overall progress</h3>';
     // Hidden legacy elements kept for any external code that reads them
     html += '<span class="progress-fill" data-pct="'+pct+'" style="display:none;"></span>';
@@ -462,11 +350,11 @@
       const today = new Date();
       const stages = [
         { label: 'Accepted',    date: d.acceptance_date,      skipped: false },
-        { label: 'Financing',   date: d.financing_deadline,   skipped: false },
-        { label: 'Inspection',  date: d.inspection_deadline,  skipped: !!d.inspection_skipped },
-        { label: 'Walkthrough', date: d.walkthrough_date,     skipped: !!d.walkthrough_skipped },
-        { label: 'Closing',     date: d.closing_date,         skipped: false }
-      ];
+        { label: 'Financing',   date: d.financing_deadline,   skipped: false, done: d.financing_done },
+        { label: 'Inspection',  date: d.inspection_deadline,  skipped: !!d.inspection_skipped, done: d.inspection_done },
+        { label: 'Walkthrough', date: d.walkthrough_date,     skipped: !!d.walkthrough_skipped, done: d.walkthrough_done },
+        { label: 'Closing',     date: d.closing_date,         skipped: false, done: d.v === 2 ? false : undefined }
+      ].filter(function(s){ return d.v !== 2 || s.date || s.skipped; });
       // Closed/Done deals show fully green across all stages
       const isFullyClosed = d.stage === 'Closed' || d.stage === 'Done';
       let prevDate = null;
@@ -476,7 +364,7 @@
         const sd = s.date ? new Date(s.date + 'T00:00:00') : null;
         if (s.skipped)            return Object.assign({}, s, { fill: 100, status: 'skipped' });
         if (!sd)                  return Object.assign({}, s, { fill: 0,   status: 'pending' });
-        if (sd <= today)          { prevDate = sd; return Object.assign({}, s, { fill: 100, status: 'done' }); }
+        if (s.done !== undefined ? s.done : sd <= today) { prevDate = sd; return Object.assign({}, s, { fill: 100, status: 'done' }); }
         if (!currentMarked) {
           currentMarked = true;
           const start = prevDate || sd;
@@ -540,12 +428,15 @@
       }
     } catch(e) { /* segmented bar is additive — never block the rest of the render */ }
 
-    html += row('Financing deadline',  fmtDate(d.financing_deadline));
-    html += row('Inspection deadline', fmtDate(d.inspection_deadline));
-    html += row('Walkthrough',         fmtDate(d.walkthrough_date));
+    if(d.financing_deadline)  html += row('Financing deadline',  fmtDate(d.financing_deadline));
+    if(d.inspection_deadline) html += row('Inspection deadline', fmtDate(d.inspection_deadline));
+    if(d.walkthrough_date)    html += row('Walkthrough',         fmtDate(d.walkthrough_date));
     html += '</div>';
+    }
 
     html += '</div>'; // /grid
+
+    const more = html; html = '';
 
     // ============ PHASE 2: Vertical timeline ============
     const journeyTitle = isClient ? 'Your journey' : (d.is_new_build ? 'Build timeline' : 'Deal timeline');
@@ -597,16 +488,12 @@
     }
     html += '</div>';
 
-    // ============ DEAL DOCUMENTS — intentionally NOT shown in the portal ============
-    // Documents are no longer surfaced here. They were served from a public
-    // storage link that never expired, so anyone with the URL could open them
-    // forever. Documents are now delivered as email attachments to the client /
-    // stakeholder instead, so nothing sensitive sits on an open web link.
+    const timeline = html; html = '';
 
     // ============ Revoke link card ============
     html += '<div class="card" style="margin-bottom:14px"><h3>This link</h3>';
     html += row('Expires', fmtDate(d.expires_at));
-    html += '<div style="font-size:12px;color:var(--text3);margin-top:8px;line-height:1.5">Auto-extends 90 days each time you visit. If you didn\u2019t request this link, revoke it now \u2014 Maxwell will be notified.</div>';
+    html += '<div style="font-size:12px;color:var(--text3);margin-top:8px;line-height:1.5">Auto-extends 90 days each time you visit. If you didn\u2019t request this link, revoke it now and Maxwell will be notified.</div>';
     html += '<button class="panic" onclick="window.__revoke()">\ud83d\udeab Revoke this link now</button>';
     html += '</div>';
 
@@ -615,7 +502,13 @@
             (d.agent_name||'Maxwell Delali Midodzi')+' \u00b7 REALTOR\u00ae \u00b7 eXp Realty \u00b7 '+
             (d.agent_phone||'(709) 325-0545')+'</div>';
 
-    root.innerHTML = html;
+    const PN = window.PortalNext;
+    const bpNow = d.is_new_build ? buildProgress(d) : null;
+    root.innerHTML = '<style>'+PN.CSS+'</style>' + head
+      + PN.boxHTML(d, PN.today(), bpNow ? bpNow.currentLabel : '')
+      + PN.accessHTML(d) + timeline + PN.docsHTML(d) + PN.uploadHTML(d) + PN.contactsHTML(d)
+      + '<details class="pn-more"><summary>More details</summary>' + more + html + '</details>';
+    PN.bind(token, d);
 
     // Live countdown ticker — clear any prior timer first (re-render safe)
     if(window.__cdTimer){ clearInterval(window.__cdTimer); window.__cdTimer = null; }

@@ -43,3 +43,6 @@ verify_jwt = false
 verify_jwt = false
 [functions.notify-lead]
 verify_jwt = false
+# Checks the private link's own token on every call
+[functions.portal-docs]
+verify_jwt = false
