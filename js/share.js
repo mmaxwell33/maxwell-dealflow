@@ -164,6 +164,7 @@ ${c.settings.caption_rules ? `His own rules, which come first on style:\n${Share
     const done = Share.posts.filter(p => p.status === 'saved').slice(0, 8);
     el.innerHTML = `<div class="sh-two"><button class="btn btn-primary" onclick="Share.open()">📣 Make a post</button><button class="btn btn-outline" onclick="Share.openSettings()">Share settings</button></div>
       <div class="sh-sub">DealFlow saves the picture and copies the caption. You post it.</div>
+      ${typeof YearReview !== 'undefined' ? row('Year in review', 'Cards with your numbers from DealFlow', 'YearReview.open()', 'Open') : ''}
       ${ready.length + active.length ? `<h3 class="sh-h">Ready to review</h3>${ready.map(([d, t]) => row(ShareCard.street(d.property_address) || 'A deal', Share.TYPES[t], `Share.open('${d.id}')`, 'Review')).join('')}${active.map(l => row(ShareCard.street(l.property_address) || 'A listing', 'My listing', `Share.open(null,'${l.id}')`, 'Review')).join('')}` : ''}
       ${done.length ? `<h3 class="sh-h">Made already</h3>${done.map(p => row(p.fields?.address ? ShareCard.street(p.fields.address) : ShareCard.street(by[p.pipeline_id]?.property_address || ls[p.listing_id]?.property_address) || 'A post', `${Share.TYPES[p.post_type]}, ${App.fmtDate(Share.localDay(p.saved_at))}`, `Share.openPost('${p.id}')`, 'Open')).join('')}` : ''}`;
   },
