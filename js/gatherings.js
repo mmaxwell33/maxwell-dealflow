@@ -383,14 +383,14 @@ const Gatherings = {
         <button class="btn btn-outline btn-sm" id="gt-read" style="margin-top:8px;" onclick="Gatherings.fillFromPaste()">Fill in the details</button>
         <div class="gth-sub" id="gt-paste-msg">Email addresses and phone numbers are removed before it is read.</div>
       </details>`}
-      <div class="form-group"><label class="form-label" for="gt-title">Event name</label>
-        <input class="form-input" id="gt-title" maxlength="80" value="${e(ev?.title || 'Holiday dinner')}"></div>
+      ${PlacePicker.typeHTML(ev?.title || 'Holiday dinner')}
       <div class="gth-two">
         <div class="form-group"><label class="form-label" for="gt-date">Date</label>
           <input class="form-input" id="gt-date" type="date" value="${ev ? Gatherings.dateOf(ev.starts_at) : ''}" onchange="Gatherings.touch(this);Gatherings.checkClash()"></div>
         <div class="form-group"><label class="form-label" for="gt-time">Start time</label>
           <input class="form-input" id="gt-time" type="time" value="${ev ? Gatherings.timeOf(ev.starts_at) : ''}" onchange="Gatherings.touch(this);Gatherings.checkClash()"></div>
       </div>
+      ${PlacePicker.restaurantHTML()}
       <div class="form-group"><label class="form-label" for="gt-place">Place name</label>
         <input class="form-input" id="gt-place" maxlength="120" value="${e(ev?.place_name || '')}" oninput="Gatherings.touch(this)"></div>
       <div class="form-group"><label class="form-label" for="gt-address">Address</label>
@@ -406,6 +406,7 @@ const Gatherings = {
         <button class="btn btn-primary" id="gt-next" onclick="Gatherings.saveForm()">Next: pick clients</button>
         <button class="btn btn-outline" onclick="App.closeModal()">Cancel</button>
       </div>`);
+    PlacePicker.mount();
     if (ev) Gatherings.checkClash();
   },
 
