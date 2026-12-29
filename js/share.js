@@ -469,7 +469,7 @@ ${c.settings.caption_rules ? `His own rules, which come first on style:\n${Share
     if (Share.$('share-css')) return;
     const s = document.createElement('style'); s.id = 'share-css';
     s.textContent = `.sh-h{font-size:15px;font-weight:800;margin:20px 0 8px;color:var(--text);} .sh-sub{font-size:13px;color:var(--text2);margin:6px 0;line-height:1.45;}
-      .sh-two{display:grid;grid-template-columns:1fr 1fr;gap:8px;} .sh-two>*{min-width:0;text-align:center;} .sh-two>.form-group{text-align:left;} .sh-two>:only-child{grid-column:1/-1;}
+      .sh-two{display:grid;grid-template-columns:1fr 1fr;gap:8px;} .sh-two>*{min-width:0;text-align:center;} .sh-two>.form-group{text-align:left;} #sh-yesDate,#sh-yesHow{width:100%;min-width:0;height:48px;box-sizing:border-box;} #sh-yesDate{-webkit-appearance:none;appearance:none;} #sh-yesDate::-webkit-date-and-time-value{text-align:left;} .sh-two>:only-child{grid-column:1/-1;}
       .sh-chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;} .sh-canvas{display:block;width:min(100%,290px);margin:0 auto;border-radius:10px;touch-action:none;cursor:grab;background:#C9D2E3;}
       .sh-zoom{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--text2);margin:6px 0 10px;} .sh-zoom input{flex:1;} .sh-hide{position:absolute;width:1px;height:1px;opacity:0;}
       .sh-tick{display:flex;align-items:center;gap:10px;font-size:14px;margin:8px 0 12px;cursor:pointer;} .sh-tick input,.sh-item input{width:20px;height:20px;flex-shrink:0;margin:0;}
