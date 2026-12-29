@@ -125,6 +125,21 @@ describe('the email', () => {
     expect(m.html.match(/CONFIDENTIALITY NOTICE/g)).toHaveLength(1);
     expect(m.html + m.body + m.subject).not.toMatch(/[—–]/);
   });
+  test('one client on their own: nothing mentions other clients, in either email', () => {
+    const m = mail({ solo: true });
+    expect(m.html).toContain('get together with you, and'); expect(mail({ solo: true, people: ['Ava Sample', 'Ben'] }).body).toContain('get together with you both, and');
+    for (const x of [m, G.email('followup', { ev, people: ['Ava Sample'], token: 'T', stopToken: 'S', agent, tpl })]) expect(x.html + x.body).not.toMatch(/clients|numbers|join us/i);
+    expect(mail().html).toContain('some of my clients');
+  });
+  test('a husband, wife or partner typed in joins the greeting and the headcount', () => {
+    const [row] = rowsFor([person('a', { full_name: 'Ava Sample' })]);
+    G.addPartner(row.h, '  Ben  Sample '); G.addPartner(row.h, 'ben sample'); G.addPartner(row.h, '');
+    const [p] = plain(G.plan([row], new Set(['a']), new Set()));
+    expect(p.people).toEqual(['Ava Sample', 'Ben Sample']);
+    expect(mail({ people: p.people }).body).toContain('Hi Ava and Ben,');
+    G.addPartner(row.h, 'Cam and Dee'); expect(row.h.members).toHaveLength(4);
+    G.addPartner(row.h, 'Sandy Anderson'); expect(row.h.members.at(-1).name).toBe('Sandy Anderson');
+  });
   test('no guest button when plus one is off, and a couple reads as "we"', () => {
     const m = mail({ ev: { ...ev, plus_one: false }, people: ['Ava Sample', 'Ben Sample'] });
     expect(m.html).not.toContain('plus=');

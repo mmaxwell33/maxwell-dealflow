@@ -63,6 +63,7 @@ const InviteGuests = {
   },
 
   add() {
+    Gatherings.savePartner();
     const w = Gatherings._w, g = id => document.getElementById(id);
     const r = InviteGuests.check({ name: g('gt-new-name').value, email: g('gt-new-email').value, ok: g('gt-new-ok').checked }, w.rows, w.clients);
     const say = (t, col) => { g('gt-new-msg').style.color = col; g('gt-new-msg').textContent = t; };

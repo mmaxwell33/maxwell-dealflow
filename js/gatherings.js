@@ -253,17 +253,19 @@ const Gatherings = {
   },
 
   // kind: 'invite' or 'followup'. people: the names on this invite.
+  // solo: just Maxwell and this one household, so nothing mentions other clients.
   // tpl: the shared email pieces (EmailFormat), passed in so this stays testable.
-  email(kind, { ev, people, token, stopToken, agent, tpl }) {
+  email(kind, { ev, people, token, stopToken, agent, tpl, solo }) {
     const e = Gatherings.esc;
     const date = Gatherings.dateOf(ev.starts_at), time = Gatherings.timeOf(ev.starts_at);
     const hi = Gatherings.joinNames(people.map(Gatherings.first)) || 'there';
     const many = people.length > 1;
-    const intro = kind === 'invite'
-      ? "I'm bringing some of my clients together, and I would love for you to join us. Here are the details:"
-      : `I'm finalizing numbers for ${ev.title} and wanted to check if you can make it. Here are the details again:`;
+    const intro = kind !== 'invite' ? `I wanted to check if you can make it for ${ev.title}. Here are the details again:`
+      : solo ? `I'd love to get together with you${many ? (people.length === 2 ? ' both' : ' all') : ''}, and I have a time and place in mind. Here are the details:`
+      : "I'm bringing some of my clients together, and I would love for you to join us. Here are the details:";
+    const close = solo ? 'I hope you can make it.' : 'I hope to see you there.';
     const ask = ev.rsvp_by
-      ? `Please let me know by ${Gatherings.longDate(ev.rsvp_by)} so I can confirm the numbers. One tap is all it takes:`
+      ? `Please let me know by ${Gatherings.longDate(ev.rsvp_by)} so I can confirm the reservation. One tap is all it takes:`
       : 'Please let me know if you can make it. One tap is all it takes:';
     const rows = [['Event', ev.title], ['Date', Gatherings.longDate(date)], ['Time', Gatherings.clock(time)], ['Place', ev.place_name], ['Address', ev.address]];
     if (ev.note) rows.push(['Good to know', ev.note]);
@@ -276,7 +278,7 @@ const Gatherings = {
     const full = /exp realty/i.test(sig) && /pippy/i.test(sig) && sig.replace(/<[^>]*>/g, '').replace(/\D/g, '').includes(String(agent.phone).replace(/\D/g, '').slice(-10));
     const subject = kind === 'invite' ? `You're invited: ${ev.title}` : `Can you make it? ${ev.title}`;
 
-    const body = `Hi ${hi},\n\n${intro}\n\n${rows.map(([k, v]) => `${k}: ${v}`).join('\n')}\nMap: ${Gatherings.mapUrl(ev)}\n\n${ask}\n\n${btns.map(([l, a]) => `${l}: ${Gatherings.link(token, a)}`).join('\n')}\n\nI hope to see you there.\n\nBest regards,\n\n${agent.name}\neXp Realty\n${agent.phone}\n${Gatherings.OFFICE}\n\nStop event invites: ${stop}`;
+    const body = `Hi ${hi},\n\n${intro}\n\n${rows.map(([k, v]) => `${k}: ${v}`).join('\n')}\nMap: ${Gatherings.mapUrl(ev)}\n\n${ask}\n\n${btns.map(([l, a]) => `${l}: ${Gatherings.link(token, a)}`).join('\n')}\n\n${close}\n\nBest regards,\n\n${agent.name}\neXp Realty\n${agent.phone}\n${Gatherings.OFFICE}\n\nStop event invites: ${stop}`;
 
     // An invitation card, so it never looks like a viewing confirmation. Tables
     // and inline styles only, for Gmail and Outlook.
@@ -304,7 +306,7 @@ const Gatherings = {
           ${btns.map(([l, a]) => `<a href="${e(Gatherings.link(token, a))}" target="_blank" style="display:block;max-width:320px;text-align:center;${look[a]}text-decoration:none;font:700 16px ${sans};padding:14px 16px;margin:0 auto 10px;">${e(l)}</a>`).join('\n          ')}
         </td></tr></table></td></tr>
         <tr><td style="padding:0 24px 24px;font:400 15px/1.6 ${sans};color:#2b2f3a;">
-          <p style="margin:0 0 12px;">I hope to see you there.</p>
+          <p style="margin:0 0 12px;">${close}</p>
           <p style="margin:0;">Best regards,</p>
           ${sig}
           <p style="font-size:12px;color:#6b7280;line-height:1.6;margin:18px 0 0;">${full ? '' : `${e(agent.name)}, eXp Realty, ${e(agent.phone)}<br>${e(Gatherings.OFFICE)}<br>`}<a href="${e(stop)}" target="_blank" style="color:#6b7280;">Stop event invites</a></p>
@@ -527,6 +529,7 @@ const Gatherings = {
   },
 
   async saveForm(later) {
+    Gatherings.savePartner();
     const g = id => document.getElementById(id)?.value || '';
     const r = Gatherings.checkForm({ title: g('gt-title'), date: g('gt-date'), time: g('gt-time'), place_name: g('gt-place'), address: g('gt-address'),
       note: g('gt-note'), plus_one: document.getElementById('gt-plus')?.checked, rsvp_by: g('gt-by') }, Gatherings.dateOf());
@@ -592,6 +595,9 @@ const Gatherings = {
     const mine = new Set(Gatherings._invitesOf(eventId).map(i => i.client_id));
     const rows = Gatherings.households(cl.data, co.data).map(h => {
       const f = Gatherings.facts(h, pi.data);
+      // A name typed on an invite that was taken back by an edit is kept
+      const was = Gatherings._invitesOf(eventId).find(i => i.client_id === h.id && !already.has(i.client_id));
+      if (was) Gatherings.addPartner(h, was.names);
       let d = Gatherings.decide(h, f, today);
       if (h.clientIds.some(id => already.has(id))) d = { ok: false, tick: false, label: 'Already invited' };
       // Chosen before, but the event was edited so their invite was taken back
@@ -651,9 +657,28 @@ const Gatherings = {
   },
   // v: "c|<household>" for one person, "g|<group>" for a group
   pick(v) {
+    Gatherings.savePartner();
     const s = Gatherings._w.sel, id = v.slice(2);
     if (v.startsWith('c|')) s.add(id);
     else if (v.startsWith('g|')) (Gatherings._choices().groups.find(g => g.key === id)?.ids || []).forEach(x => s.add(x));
+    Gatherings.renderRows();
+  },
+  // Someone coming with a client. The name goes on this invite only: the
+  // greeting, the headcount and the reply page. Nothing changes on the client.
+  addPartner(h, typed) {
+    const N = Gatherings.norm;
+    for (const name of String(typed || '').split(/\s*(?:,|&|\band\b)\s*/i).map(x => x.trim().replace(/\s+/g, ' ')).filter(Boolean)) {
+      if (h.members.length < 10 && !h.members.some(m => N(m.name) === N(name))) h.members.push({ key: 'plus:' + N(name), name });
+    }
+  },
+  askPartner(id) { Gatherings.savePartner(); Gatherings._w.adding = id; Gatherings.renderRows(); document.getElementById('gt-plus-name')?.focus(); },
+  // Also runs before anything redraws, so a name typed without tapping Add is kept
+  savePartner() {
+    const w = Gatherings._w;
+    if (!w.adding) return;
+    const r = w.rows.find(x => x.h.id === w.adding);
+    if (r) Gatherings.addPartner(r.h, document.getElementById('gt-plus-name')?.value);
+    w.adding = null;
     Gatherings.renderRows();
   },
   unpick(id) { Gatherings._w.sel.delete(id); Gatherings.renderRows(); },
@@ -674,8 +699,12 @@ const Gatherings = {
         <div class="gth-one"><span><strong>${name}</strong>${r.d.label ? `<em>${e(r.d.label)}</em>` : ''}<small>${e(r.h.email)}</small></span>
           <button type="button" class="gth-x" aria-label="Remove ${name}" onclick="Gatherings.unpick('${e(r.h.id)}')">✕</button></div>
         ${r.h.members.slice(1).map(m => `<label class="sub"><input type="checkbox" data-member="${e(m.key)}" ${w.drop.has(r.h.id + '|' + m.key) ? '' : 'checked'} onchange="Gatherings.tickMember('${e(r.h.id)}', this)"><span>${e(m.name)} <small style="display:inline;">on the same invite</small></span></label>`).join('')}
+        ${w.adding === r.h.id ? `<div class="gth-add"><input class="form-input" id="gt-plus-name" maxlength="80" autocomplete="off" aria-label="Name of ${name}'s husband, wife or partner" placeholder="Their name" onkeydown="if(event.key==='Enter'){event.preventDefault();Gatherings.savePartner();}">
+          <button type="button" class="btn btn-primary btn-sm" onclick="Gatherings.savePartner()">Add</button></div>`
+        : `<button type="button" class="gth-link" onclick="Gatherings.askPartner('${e(r.h.id)}')">＋ Add husband, wife or partner</button>`}
       </div>`;
     }).join('');
+    w.solo = null;
     box.style.display = n ? '' : 'none';
     document.getElementById('gt-count').textContent = n ? `Inviting ${n}` : 'No one is chosen yet.';
     document.getElementById('gt-clear').style.display = n ? '' : 'none';
@@ -692,14 +721,19 @@ const Gatherings = {
 
   // ── 3. Preview, then queue ───────────────────────────────────────────────
   preview() {
+    Gatherings.savePartner();
     const w = Gatherings._w, list = Gatherings.plan(w.rows, w.sel, w.drop);
     if (!list.length) return;
     const ev = Gatherings._event(w.id);
-    const m = Gatherings.email('invite', { ev, people: list[0].people, token: 'preview', stopToken: 'preview', agent: Gatherings._agent(), tpl: EmailFormat });
+    // One household and nobody invited before: it is just the two of them
+    if (w.solo == null) w.solo = list.length === 1 && !Gatherings._invitesOf(w.id).some(i => i.client_id !== list[0].client.id);
+    const m = Gatherings.email('invite', { ev, people: list[0].people, token: 'preview', stopToken: 'preview', agent: Gatherings._agent(), tpl: EmailFormat, solo: w.solo });
     App.openModal(`
       <div class="modal-title gth-pop">Preview</div>
       <div class="gth-sub">This is what <strong>${Gatherings.esc(Gatherings.joinNames(list[0].people))}</strong> will get. Everyone receives their own separate email with their own name.</div>
       <div class="gth-sub" style="margin:8px 0;"><strong>Subject:</strong> ${Gatherings.esc(m.subject)}<br><strong>Attached:</strong> calendar file</div>
+      <div class="form-group" style="margin:10px 0;"><label class="form-label" for="gt-solo">Who is coming?</label>
+        <select class="form-input" id="gt-solo" onchange="Gatherings._w.solo=this.value==='1';Gatherings.preview()"><option value="1" ${w.solo ? 'selected' : ''}>${list.length === 1 ? `Just ${Gatherings.esc(Gatherings.joinNames(['me', ...list[0].people.map(Gatherings.first)]))}` : 'Just me and each of them, separately'}</option><option value="0" ${w.solo ? '' : 'selected'}>A group of my clients</option></select></div>
       <iframe id="gt-frame" title="Email preview" sandbox="" class="gth-frame"></iframe>
       <div id="gt-msg" class="gth-msg"></div>
       <button class="btn btn-primary btn-block" id="gt-queue" onclick="Gatherings.queueInvites()">Send ${list.length} invite${list.length === 1 ? '' : 's'} to Approvals</button>
@@ -721,7 +755,7 @@ const Gatherings = {
         agent_id: currentAgent.id, event_id: ev.id, client_id: p.client.id, names: Gatherings.joinNames(p.people), party_size: p.people.length,
       }, { onConflict: 'event_id,client_id' }).select('id, token').single();
       if (error || !inv) { failed.push(p.people[0]); continue; }
-      const m = Gatherings.email('invite', { ev, people: p.people, token: inv.token, stopToken: p.client.event_stop_token, agent, tpl: EmailFormat });
+      const m = Gatherings.email('invite', { ev, people: p.people, token: inv.token, stopToken: p.client.event_stop_token, agent, tpl: EmailFormat, solo: w.solo });
       const ok = await Notify.queue('Event Invite', p.client.id, Gatherings.joinNames(p.people), p.email, m.subject, m.body, inv.id, m.html, ics, null, null, batch, { quiet: true });
       if (ok) done += 1; else failed.push(p.people[0]);
     }
@@ -819,6 +853,7 @@ const Gatherings = {
       .gth-row{border-bottom:1px solid var(--border);padding:10px 12px;} .gth-row:last-child{border-bottom:none;} .gth-row.off{opacity:.55;}
       .gth-row label{display:flex;gap:10px;align-items:center;cursor:pointer;font-size:14px;color:var(--text1);} .gth-row label.sub{margin:9px 0 0 29px;font-size:13px;}
       .gth-one{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px;color:var(--text1);} .gth-row label.sub{margin-left:0;}
+      .gth-link{background:none;border:none;padding:10px 0 2px;color:var(--accent2);font-size:13px;font-weight:600;cursor:pointer;} .gth-add{display:flex;gap:8px;margin-top:10px;} .gth-add .form-input{flex:1;min-width:0;}
       .gth-x{flex-shrink:0;width:36px;height:36px;border-radius:8px;border:1px solid var(--border);background:none;color:var(--text2);font-size:15px;cursor:pointer;}
       .gth-row span{min-width:0;} .gth-row small{display:block;font-size:12px;color:var(--text2);overflow-wrap:anywhere;} .gth-row em{font-style:normal;font-size:11.5px;color:#EAB308;margin-left:8px;}
       /* On a phone the app's bottom menu sits above pop-ups and would cover the buttons */
