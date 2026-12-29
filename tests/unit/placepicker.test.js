@@ -31,6 +31,11 @@ describe('restaurants', () => {
     }
     expect(JSON.stringify(rows)).not.toMatch(/[\u2013\u2014]/);
   });
+  it('hand edits are applied: added places are listed, closed ones are gone', () => {
+    const edits = JSON.parse(readFileSync('scripts/restaurant-edits.json', 'utf8'));
+    for (const a of edits.add) expect(rows.filter(r => r.join('|') === a.join('|'))).toHaveLength(1);
+    for (const [n, t] of edits.closed) expect(rows.some(r => r[0] === n && r[1] === t)).toBe(false);
+  });
   it('the label shows the street when it is known', () => {
     expect(P.label(['Sample Grill', 'Gander', '1 Main Street, Gander, NL'])).toBe('Sample Grill, 1 Main Street');
     expect(P.label(['Sample Grill', 'Gander', ''])).toBe('Sample Grill');

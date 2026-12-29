@@ -51,7 +51,7 @@ const PlacePicker = {
     if (!town) return;
     try {
       if (!PlacePicker._rows) {
-        const res = await fetch('js/restaurants-nl.json');
+        const res = await fetch('js/restaurants-nl.json?v=2');
         if (!res.ok) throw new Error(res.status);
         PlacePicker._rows = await res.json();
       }

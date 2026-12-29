@@ -1,0 +1,21 @@
+{
+  "checked": "2026-12-29",
+  "add": [
+    ["Exile (JAG Hotel)", "St. John's", "115 George Street West, St. John's, NL"],
+    ["The Little Sparo", "St. John's", "2 Hill O' Chips, St. John's, NL"],
+    ["Magnum & Steins", "St. John's", "329 Duckworth Street, St. John's, NL"],
+    ["Blue on Water", "St. John's", "319 Water Street, St. John's, NL"],
+    ["bivver (Sheraton Hotel)", "St. John's", "115 Cavendish Square, St. John's, NL"],
+    ["The Pinnacle (Delta Hotel)", "St. John's", "120 New Gower Street, St. John's, NL"],
+    ["Fionn MacCool's", "St. John's", "199 Kenmount Road, St. John's, NL"]
+  ],
+  "closed": [
+    ["Gahan House", "St. John's"],
+    ["Pi", "St. John's"],
+    ["Chinched Bistro", "St. John's"],
+    ["Portobello's Restaurant", "St. John's"],
+    ["Bianca", "St. John's"],
+    ["Get Stuffed", "St. John's"],
+    ["No.4 Restaurant & Bar", "St. John's"]
+  ]
+}
