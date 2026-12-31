@@ -9,7 +9,7 @@ import { runInNewContext } from 'node:vm';
 import { dueToday, daysTo, eventEmail, queueEventEmails } from '../../supabase/functions/daily-automation/eventrules.js';
 
 const read = f => readFileSync(new URL('../../' + f, import.meta.url), 'utf8');
-const ctx = { console };
+const ctx = { console, URLSearchParams };
 runInNewContext(read('js/gatherings.js') + '\n;this.G = Gatherings;', ctx);
 const G = ctx.G;
 const plain = v => JSON.parse(JSON.stringify(v));
@@ -130,6 +130,35 @@ describe('the email', () => {
     expect(m.html).toContain('get together with you, and'); expect(mail({ solo: true, people: ['Ava Sample', 'Ben'] }).body).toContain('get together with you both, and');
     for (const x of [m, G.email('followup', { ev, people: ['Ava Sample'], token: 'T', stopToken: 'S', agent, tpl })]) expect(x.html + x.body).not.toMatch(/clients|numbers|join us/i);
     expect(mail().html).toContain('some of my clients');
+  });
+  test('naming who else is coming: first names only, never "clients"', () => {
+    const m = mail({ others: ['Cam', 'Dee'] });
+    expect(m.body).toContain("I'm getting together with Cam and Dee, and I'd love for you to join us.");
+    expect(m.html + m.body).not.toMatch(/clients/i);
+  });
+  test('who is named: invited and not a no, plus the others being invited now, never the reader', () => {
+    const inv = [{ id: 1, client_id: 'a', names: 'Ava Sample and Ben Demo', status: 'invited', sent_at: 'x' }, { id: 2, client_id: 'b', names: 'Cam Test', status: 'no', sent_at: 'x' },
+      { id: 3, client_id: 'c', names: 'Dee Test', status: 'invited' }, { id: 4, client_id: 'd', names: 'Eli Test', status: 'invited' }];
+    const list = [{ client: { id: 'n1' }, people: ['Fay New'] }, { client: { id: 'n2' }, people: ['Gus New'] }];
+    expect(plain(G.othersFor(list[0], list, inv, new Set([4])))).toEqual(['Ava', 'Ben', 'Eli', 'Gus']);
+  });
+  test('the heads up says "invited", asks only people who have not replied, and never lists last names', () => {
+    const up = o => G.email('update', { ev, people: ['Ava Sample', 'Ben Demo'], token: 'TOK', stopToken: 'STOP', agent, tpl, added: ['Fay', 'Gus'], ...o });
+    const m = up();
+    expect(m.subject).toBe('A quick update: Holiday dinner');
+    expect(m.body).toContain("Hi Ava and Ben,\n\nJust a quick heads up, I've also invited Fay and Gus to join us on Friday, January 15.");
+    expect(m.html).toContain('?yes=TOK'); expect(m.html + m.body).not.toMatch(/[—–]|clients/);
+    const r = up({ replied: true });
+    expect(r.html + r.body).not.toMatch(/\?(yes|no|plus)=/); expect(r.body).toContain('Nothing changes for you.'); expect(r.html).toContain('?stop=STOP');
+  });
+  test('a heads up goes only to people whose invite went out, who can still come and still accept invites', () => {
+    const by = new Map([['a', person('a')], ['b', person('b', { event_invites_off: true })], ['c', person('c')], ['d', person('d', { email: '' })]]);
+    const inv = [{ id: 1, client_id: 'a', status: 'yes', sent_at: 'x' }, { id: 2, client_id: 'b', status: 'yes', sent_at: 'x' }, { id: 3, client_id: 'c', status: 'no', sent_at: 'x' }, { id: 4, client_id: 'd', status: 'yes', sent_at: 'x' }, { id: 5, client_id: 'a', status: 'invited' }];
+    expect(G.headsUpTo(inv, by, []).map(i => i.id)).toEqual([1]);
+    expect(G.headsUpTo(inv, by, [{ client: { id: 'a' } }])).toHaveLength(0);
+  });
+  test('add to my calendar keeps the time and place', () => {
+    const u = new URL(G.calUrl(ev)); expect(u.searchParams.get('dates')).toBe('20270115T223000Z/20270116T013000Z'); expect(u.searchParams.get('location')).toContain('The Sample Room');
   });
   test('a husband, wife or partner typed in joins the greeting and the headcount', () => {
     const [row] = rowsFor([person('a', { full_name: 'Ava Sample' })]);
