@@ -2553,6 +2553,9 @@ const Commission = {
   // touched it: money leaving the brokerage is a fact he confirms, not
   // something a date guesses at.
   isPaidExplicit(c) { return c && c.status === 'Paid'; },
+  // Sold = he marked it Closed or Paid. A closing date going by never makes a
+  // deal sold on its own, and a pending deal is never sold.
+  isSold(c) { return !!c && (c.status === 'Closed' || c.status === 'Paid'); },
 
   // Cap progress for the CURRENT calendar year.
   //
@@ -2959,21 +2962,25 @@ const Commission = {
   renderSummary(list) {
     // Exclude archived (fell-through) deals from earnings totals
     const active = list.filter(c => Commission.statusFrom(c) !== 'Archived');
-    const totalVolume = active.reduce((s, c) => s + (c.sale_price || 0), 0);
-    const grossComm = active.reduce((s, c) => s + (c.gross_commission || 0), 0);
-    const hst = active.reduce((s, c) => s + (c.hst_collected || 0), 0);
+    // Every figure here is sold deals only (2026-12-31). Pending deals get their
+    // own tile, and what they will pay is in Coming into your account.
+    const sold = active.filter(c => Commission.isSold(c)), pending = active.filter(c => !Commission.isSold(c));
+    const pendingVolume = pending.reduce((s, c) => s + (Number(c.sale_price) || 0), 0);
+    const totalVolume = sold.reduce((s, c) => s + (c.sale_price || 0), 0);
+    const grossComm = sold.reduce((s, c) => s + (c.gross_commission || 0), 0);
+    const hst = sold.reduce((s, c) => s + (c.hst_collected || 0), 0);
     // Cap-allocated, never the raw columns (see applyCap). capKept is what the
     // cap saved you: fee that would have been charged and now stays in net.
-    const brokerFees = active.reduce((s, c) => s + Commission.feeOf(c), 0);
-    const expExtras = active.reduce((s, c) => s + Commission.extrasOf(c), 0);
-    const netEarnings = active.reduce((s, c) => s + Commission.netOf(c), 0);
-    const capKept = active.reduce((s, c) => s + (c._capAdj || 0), 0);
+    const brokerFees = sold.reduce((s, c) => s + Commission.feeOf(c), 0);
+    const expExtras = sold.reduce((s, c) => s + Commission.extrasOf(c), 0);
+    const netEarnings = sold.reduce((s, c) => s + Commission.netOf(c), 0);
+    const capKept = sold.reduce((s, c) => s + (c._capAdj || 0), 0);
     const beforeBrokerage = grossComm + hst;  // total received before the brokerage's cut is deducted
-    const closedDeals = active.filter(c => Commission.statusFrom(c) === 'Paid').length;
+    const closedDeals = sold.length;
 
     const banner = document.getElementById('comm-net-display');
     if (banner) banner.textContent = Commission.money(netEarnings);
-    Commission.renderBreakdown(active, { totalVolume, grossComm, hst, beforeBrokerage, brokerFees, expExtras, netEarnings, capKept });
+    Commission.renderBreakdown(sold, { totalVolume, grossComm, hst, beforeBrokerage, brokerFees, expExtras, netEarnings, capKept });
     if (typeof TaxSetAside !== 'undefined') TaxSetAside.render(active);
 
     document.getElementById('commissions-summary').innerHTML = `
@@ -2984,7 +2991,8 @@ const Commission = {
       <div class="stat2"><div class="stat2-lbl">Brokerage Fees</div><div class="stat2-num" style="font-size:18px;color:var(--coral);">-${Commission.money(brokerFees)}</div>${
         capKept > 0.01 ? `<div style="font-size:10px;color:var(--green);font-weight:700;margin-top:2px;">🎯 Capped. ${Commission.money(capKept)} kept</div>` : ''
       }</div>
-      <div class="stat2" style="border-left:3px solid var(--green);"><div class="stat2-lbl">Closed Deals</div><div class="stat2-num" style="color:var(--green);">${closedDeals}</div></div>`;
+      <div class="stat2" style="border-left:3px solid var(--green);"><div class="stat2-lbl">Closed Deals</div><div class="stat2-num" style="color:var(--green);">${closedDeals}</div></div>
+      ${pending.length ? `<div class="stat2"><div class="stat2-lbl">Pending, Not Sold Yet</div><div class="stat2-num" style="font-size:18px;">${App.fmtMoney(pendingVolume)}</div><div style="font-size:10px;color:var(--text2);font-weight:700;margin-top:2px;">${pending.length} deal${pending.length !== 1 ? 's' : ''}</div></div>` : ''}`;
   },
 
   // ── Earnings breakdown ────────────────────────────────────────────────────
@@ -3058,7 +3066,7 @@ const Commission = {
         <summary style="cursor:pointer;list-style:none;outline:none;display:flex;align-items:center;gap:12px;">
           <div style="flex:1;min-width:0;">
             <div style="font-size:16px;font-weight:800;">📊 Where the money went</div>
-            <div style="font-size:12px;color:var(--text2);margin-top:2px;">All ${active.length} deal${active.length !== 1 ? 's' : ''} on record, top to bottom.</div>
+            <div style="font-size:12px;color:var(--text2);margin-top:2px;">Your ${active.length} closed deal${active.length !== 1 ? 's' : ''}, top to bottom. Pending deals count once they close.</div>
           </div>
           <div style="text-align:right;white-space:nowrap;">
             <div style="font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:0.5px;font-weight:700;">Your net</div>
