@@ -25,6 +25,8 @@ const InviteGuests = {
       if (row.h.off) return { error: `${who} asked not to get event invites.` };
       if (row.d.label === 'Already invited') return { error: `${who} is already invited.` };
       if (row.d.noEmail) return { error: `That email is on your list with ${who}, who has no email address saved. Add it to ${who} first.` };
+      // Two new people sharing one address go on the same invite, both named
+      if (row.h.client._new && !row.h.members.some(m => G.norm(m.name) === G.norm(name))) return { row, join: name, say: `${who} has the same email, so ${name} is added to the same invite.` };
       if (!row.d.ok && !f.ok) return { error: 'Tick the box to confirm they are happy to get this invite.' };
       return { row, unlock: !row.d.ok, say: `That email is on your list as ${who}, so ${who} is added.` };
     }
@@ -67,13 +69,26 @@ const InviteGuests = {
     const w = Gatherings._w, g = id => document.getElementById(id);
     const r = InviteGuests.check({ name: g('gt-new-name').value, email: g('gt-new-email').value, ok: g('gt-new-ok').checked }, w.rows, w.clients);
     const say = (t, col) => { g('gt-new-msg').style.color = col; g('gt-new-msg').textContent = t; };
-    if (r.error) { say(r.error, 'var(--red)'); return; }
+    if (r.error) { say(r.error, 'var(--red)'); return r.error; }
+    if (r.join) Gatherings.addPartner(r.row.h, r.join);
     if (!w.rows.includes(r.row)) w.rows.unshift(r.row);
     if (r.unlock) r.row.d = { ok: true, tick: true, label: 'You confirmed' };
     w.sel.add(r.row.h.id);
     Gatherings.renderRows();
     ['gt-new-name', 'gt-new-email'].forEach(id => { g(id).value = ''; }); g('gt-new-ok').checked = false;
     say(r.say || `${r.row.h.members[0].name} is added.`, 'var(--green)');
+  },
+
+  // Someone typed in but not added yet is added when Maxwell moves on, so they
+  // are never left out without a word. False means something is missing.
+  flush() {
+    const g = id => document.getElementById(id);
+    if (!g('gt-new') || !(g('gt-new-name').value.trim() || g('gt-new-email').value.trim())) return true;
+    const who = g('gt-new-name').value.trim() || 'The new person', error = InviteGuests.add();
+    if (!error) return true;
+    InviteGuests.show(true);
+    Gatherings._msg(`${who} is not added yet. ${error}`);
+    return false;
   },
 
   // Saves a new person just before their invite is queued. A second try after a

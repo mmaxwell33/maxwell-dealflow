@@ -564,6 +564,7 @@ const Gatherings = {
 
   async saveForm(later) {
     Gatherings.savePartner();
+    if (!later && !Gatherings._w.id && !InviteGuests.flush()) return;
     const g = id => document.getElementById(id)?.value || '';
     const r = Gatherings.checkForm({ title: g('gt-title'), date: g('gt-date'), time: g('gt-time'), place_name: g('gt-place'), address: g('gt-address'),
       note: g('gt-note'), plus_one: document.getElementById('gt-plus')?.checked, rsvp_by: g('gt-by') }, Gatherings.dateOf());
@@ -663,6 +664,7 @@ const Gatherings = {
       <div class="modal-title gth-pop">Who would you like to invite?</div>
       <div class="gth-sub">${Gatherings.esc(ev.title)}, ${Gatherings.esc(Gatherings.longDate(Gatherings.dateOf(ev.starts_at)))}</div>
       ${Gatherings._peopleHTML()}
+      <div id="gt-msg" class="gth-msg" role="status"></div>
       <div class="gth-two">
         <button class="btn btn-primary" id="gt-prev" onclick="Gatherings.preview()">Preview the email</button>
         <button class="btn btn-outline" onclick="App.closeModal()">Finish later</button>
@@ -742,7 +744,7 @@ const Gatherings = {
     box.style.display = n ? '' : 'none';
     document.getElementById('gt-count').textContent = n ? `Inviting ${n}` : 'No one is chosen yet.';
     document.getElementById('gt-clear').style.display = n ? '' : 'none';
-    const b = document.getElementById('gt-prev'); if (b) b.disabled = !n;
+    Gatherings._msg('');
   },
   tickMember(hid, el) { const k = hid + '|' + el.dataset.member, d = Gatherings._w.drop; el.checked ? d.delete(k) : d.add(k); },
   // The invites to queue: one per household, one address each
@@ -756,8 +758,9 @@ const Gatherings = {
   // ── 3. Preview, then queue ───────────────────────────────────────────────
   preview() {
     Gatherings.savePartner();
+    if (!InviteGuests.flush()) return;
     const w = Gatherings._w, list = Gatherings.plan(w.rows, w.sel, w.drop);
-    if (!list.length) return;
+    if (!list.length) { Gatherings._msg('Choose at least one person to invite.'); return; }
     const ev = Gatherings._event(w.id);
     const others = Gatherings.othersFor(list[0], list, Gatherings._invitesOf(w.id), Gatherings._liveFor('Event Invite'));
     // One household and nobody invited before: it is just the two of them. Adding
@@ -770,7 +773,7 @@ const Gatherings = {
     const opt = (v, t) => `<option value="${v}" ${w.who === v ? 'selected' : ''}>${Gatherings.esc(t)}</option>`;
     App.openModal(`
       <div class="modal-title gth-pop">Preview</div>
-      <div class="gth-sub">This is what <strong>${Gatherings.esc(Gatherings.joinNames(list[0].people))}</strong> will get. Everyone receives their own separate email with their own name.</div>
+      <div class="gth-sub">This is what <strong>${Gatherings.esc(Gatherings.joinNames(list[0].people))}</strong> will get. ${list.length > 1 ? `${Gatherings.esc(Gatherings.joinNames(list.slice(1).map(p => Gatherings.joinNames(p.people))))} will get ${list.length > 2 ? 'their own emails with their own names' : 'a separate email with their own name'}.` : 'No one else is being invited this time.'}</div>
       <div class="gth-sub" style="margin:8px 0;"><strong>Subject:</strong> ${Gatherings.esc(m.subject)}<br><strong>Attached:</strong> calendar file</div>
       <div class="form-group" style="margin:10px 0;"><label class="form-label" for="gt-solo">Who is coming?</label>
         <select class="form-input" id="gt-solo" onchange="Gatherings._w.who=this.value;Gatherings.preview()">${opt('solo', list.length === 1 ? `Just ${Gatherings.joinNames(['me', ...list[0].people.map(Gatherings.first)])}` : 'Just me and each of them, separately')}${others.length ? opt('named', `Name them: ${Gatherings.joinNames(others)}`) : ''}${opt('group', 'A group of my clients, no names')}</select></div>

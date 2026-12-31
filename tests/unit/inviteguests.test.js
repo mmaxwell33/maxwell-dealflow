@@ -25,6 +25,15 @@ describe('someone new', () => {
   });
 });
 
+describe('two new people with one email address', () => {
+  test('both are named on the one invite, and the same name twice changes nothing', () => {
+    const first = add({}).row, again = n => I.check({ name: n, email: 'NIA@example.com', ok: true }, [first], []);
+    expect(again('Omar Sample')).toMatchObject({ join: 'Omar Sample' }); expect(again('nia sample').join).toBeUndefined();
+    G.addPartner(first.h, 'Omar Sample');
+    expect(JSON.parse(JSON.stringify(G.plan([first], new Set([first.h.id]), new Set()).map(p => p.people)))).toEqual([['Nia Sample', 'Omar Sample']]);
+  });
+});
+
 describe('an email already on the list', () => {
   test('ticks that client instead of making a second record', () => {
     const r = add({ email: ' A@Example.com ', ok: false });
