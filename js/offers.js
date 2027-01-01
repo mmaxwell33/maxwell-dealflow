@@ -2852,6 +2852,10 @@ const Pipeline = {
     const sideFilter  = Pipeline.currentSideFilter  || 'all';
     const stageFilter = Pipeline.currentStageFilter || 'all';
 
+    // Year first: everything below, counts included, is the year picked
+    const byYear = typeof DealYear !== 'undefined', yearRow = byYear ? DealYear.bar(list, d => DealYear.pipeline(d)) : '';
+    if (byYear) list = DealYear.only(list, d => DealYear.pipeline(d));
+
     let filtered = list;
     if (filter !== 'all')      filtered = filtered.filter(d => (d.deal_type || 'existing_home') === filter);
     if (sideFilter !== 'all')  filtered = filtered.filter(d => (d.deal_side || 'buy') === sideFilter);
@@ -2912,6 +2916,7 @@ const Pipeline = {
 
     const filterRow = `
       <div class="pl-filter-bar">
+        ${yearRow}
         <div class="pl-filter-row" role="group" aria-label="Filter by stage">${stageChipRow}</div>
         <div class="pl-filter-row" role="group" aria-label="Filter by deal type">
           ${chipBtn('all',          'All',                 counts.all,           typeH)}
@@ -3123,7 +3128,7 @@ const Pipeline = {
       }
       const msg = blocker
         ? `You have no <strong>${blocker}</strong> deals in the pipeline right now.`
-        : `No deals match the current filter combination.`;
+        : byYear && !list.length ? `No deals in ${DealYear.year()} yet.` : `No deals match the current filter combination.`;
       html += `
         <div class="pl-empty">
           <div class="pl-empty-icon" aria-hidden="true">📭</div>

@@ -50,6 +50,7 @@
   <script defer src="js/dealroom.js"></script>
   <script defer src="js/dealfile.js"></script>
   <script defer src="js/taxsetaside.js"></script>
+  <script defer src="js/dealyear.js"></script>
   <script defer src="js/offerprep.js"></script>
   <script defer src="js/offerflow.js"></script>
   <script defer src="js/expenses.js"></script>
@@ -737,9 +738,10 @@
         <button type="button" class="op-chip" data-tab="expenses" onclick="Expenses.showTab('expenses')">Expenses</button>
       </div>
       <div id="comm-expenses" style="display:none;"></div>
+      <div id="comm-year" style="margin-bottom:12px;"></div>
       <div id="comm-banner" style="background:linear-gradient(135deg,#0F172A,#1E293B);border-radius:14px;padding:28px;text-align:center;margin-bottom:16px;">
         <div id="comm-net-display" style="font-size:36px;font-weight:900;color:#fff;line-height:1;">$0</div>
-        <div style="color:rgba(255,255,255,0.85);font-size:13px;margin-top:6px;letter-spacing:0.5px;text-transform:uppercase;">Net Earnings, Closed Deals</div>
+        <div id="comm-net-label" style="color:rgba(255,255,255,0.85);font-size:13px;margin-top:6px;letter-spacing:0.5px;text-transform:uppercase;">Net Earnings, Closed Deals</div>
       </div>
       <div id="comm-setaside" class="card" style="margin-bottom:16px;"></div>
       <div id="commissions-summary" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;margin-bottom:16px;"></div>

@@ -52,17 +52,20 @@ const TaxSetAside = {
   render(list) {
     const el = document.getElementById('comm-setaside');
     if (!el || typeof Commission === 'undefined') return;
+    // A past year picked on this screen (js/dealyear.js) shows that whole year,
+    // so last year's figures are there at filing time.
+    const picked = typeof DealYear !== 'undefined' ? DealYear.year() : 'all', now = Commission.today(), past = picked !== 'all' && String(picked) < now.slice(0, 4);
     const t = TaxSetAside.yearTotals(list, {
-      today: Commission.today(),
+      today: past ? `${picked}-12-31` : now,
       pct: TaxSetAside.pctFor(currentAgent),
       feeOf: c => Commission.feeOf(c),
       statusOf: c => Commission.statusFrom(c),
     });
-    const m = n => Commission.money(n);
+    const m = n => n > 0.005 ? Commission.money(n) : '$0';
     el.innerHTML = `
       <div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;">
         <div style="font-size:14px;font-weight:700;color:var(--text1);">
-          Set aside so far this year: tax <span style="color:var(--yellow);">${m(t.tax)}</span>
+          ${past ? `To have set aside for ${t.year}` : 'Set aside so far this year'}: tax <span style="color:var(--yellow);">${m(t.tax)}</span>
           + HST <span style="color:var(--yellow);">${m(t.hst)}</span>
         </div>
         <button type="button" onclick="TaxSetAside.openRate()" title="Change the income tax rate"
@@ -71,7 +74,7 @@ const TaxSetAside = {
         </button>
       </div>
       <div style="font-size:11.5px;color:var(--text2);margin-top:4px;line-height:1.5;">
-        Estimate, confirm with your accountant. ${t.year}, January to December, ${t.count} closed deal${t.count === 1 ? '' : 's'} so far.
+        Estimate, confirm with your accountant. ${t.year}, January to December, ${t.count} closed deal${t.count === 1 ? '' : 's'}${past ? '' : ' so far'}.
       </div>`;
   },
 

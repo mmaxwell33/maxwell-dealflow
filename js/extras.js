@@ -2711,7 +2711,7 @@ const Commission = {
     };
     const body = rows.map(c => `
       <tr>
-        <td style="${td}white-space:nowrap;">${c.close_date ? App.fmtDate(c.close_date) : 'No date'}${years.size > 1 ? `<div style="font-size:10.5px;color:var(--text3);">Cap year ${yearOf(c)}</div>` : ''}</td>
+        <td style="${td}white-space:nowrap;">${c.close_date ? App.fmtDate(c.close_date) : 'No date'}${years.size > 1 ? `<div style="font-size:10.5px;color:var(--text3);">Cap year ${yearOf(c)}</div>` : ''}${Commission.lateCost(c) ? `<div style="font-size:10.5px;color:var(--yellow);white-space:normal;">Before ${App.fmtDate(Commission.lateCost(c).reset)}</div>` : ''}</td>
         <td style="${td}font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${App.escAttr(c.client_name || '')}">${App.esc(c.client_name || 'No name')}</td>
         <td style="${td}text-align:right;">${Commission.money(c.gross_commission || 0)}</td>
         <td style="${td}text-align:right;color:var(--yellow);">+${Commission.money(c.hst_collected || 0)}</td>
@@ -2748,10 +2748,25 @@ const Commission = {
   // into a cap Maxwell is already partway through; the same deal a day later
   // starts a fresh one at zero. Worth up to the whole remaining cap, and
   // invisible unless something says so.
+  // What a deal set to close in the last two weeks of a cap year would lose by
+  // slipping past the reset, where the eXp split starts again from zero.
+  lateCost(c) {
+    if (!c || Commission.isPaidExplicit(c) || Commission.statusFrom(c) === 'Archived' || !Commission.ymd(c.close_date) || !(c._grossPlusTax > 0)) return null;
+    const cap = Number(Commission.cap) || 0, cy = Commission.capYearFor(Commission.anniversary, c.close_date);
+    const days = Commission.daysBetween(c.close_date, cy.next);
+    if (!(cap > 0) || days > 14) return null;
+    const taken = (Commission.all || []).filter(x => x !== c && Commission.statusFrom(x) !== 'Archived' && Commission.capYearOf(x) === cy.next).reduce((s, x) => s + Commission.feeOf(x), 0);
+    const fee = Math.min(c._rawFee || 0, Math.max(0, cap - taken));
+    const cost = Commission.netOf(c) - (c._grossPlusTax - fee - Commission.expExtras(c.gross_commission, c.hst_collected, fee, Commission.dealFee).total);
+    return cost > 1 ? { cost, reset: cy.next } : null;
+  },
   resetWarning(info) {
     const near = info.daysUntilReset <= 60;
-    if (!near && !info.afterResetCount) return '';
     const bits = [];
+    (Commission.all || []).forEach(c => {
+      const late = Commission.lateCost(c);
+      if (late) bits.push(`<strong style="color:var(--text1);">${App.esc(c.client_name || 'A deal')}</strong> closes ${App.fmtDate(c.close_date)}. If it moves to ${Commission.dateFull(late.reset)} or later, it starts your next cap and you take home about ${Commission.money(Math.round(late.cost))} less.`);
+    });
     if (info.afterResetCount) {
       bits.push(`<strong style="color:var(--text1);">${info.afterResetCount} deal${info.afterResetCount === 1 ? ' is' : 's are'}</strong>
         set to close on or after ${Commission.dateFull(info.resetDate)}. ${info.afterResetCount === 1 ? 'Its' : 'Their'}
@@ -2961,7 +2976,14 @@ const Commission = {
 
   renderSummary(list) {
     // Exclude archived (fell-through) deals from earnings totals
-    const active = list.filter(c => Commission.statusFrom(c) !== 'Archived');
+    const everyYear = list.filter(c => Commission.statusFrom(c) !== 'Archived');
+    // The year picked above (js/dealyear.js). Tax and the cap keep their own years.
+    const byYear = typeof DealYear !== 'undefined';
+    const active = byYear ? DealYear.only(everyYear, c => DealYear.commission(c)) : everyYear;
+    const yearBar = document.getElementById('comm-year');
+    if (yearBar && byYear) yearBar.innerHTML = DealYear.bar(list, c => DealYear.commission(c));
+    const label = document.getElementById('comm-net-label');
+    if (label && byYear) label.textContent = DealYear.year() === 'all' ? 'Net earnings, all closed deals' : `Net earnings, closed in ${DealYear.year()}`;
     // Every figure here is sold deals only (2026-12-31). Pending deals get their
     // own tile, and what they will pay is in Coming into your account.
     const sold = active.filter(c => Commission.isSold(c)), pending = active.filter(c => !Commission.isSold(c));
@@ -2979,16 +3001,17 @@ const Commission = {
     const closedDeals = sold.length;
 
     const banner = document.getElementById('comm-net-display');
-    if (banner) banner.textContent = Commission.money(netEarnings);
-    Commission.renderBreakdown(sold, { totalVolume, grossComm, hst, beforeBrokerage, brokerFees, expExtras, netEarnings, capKept });
-    if (typeof TaxSetAside !== 'undefined') TaxSetAside.render(active);
+    const amt = v => v > 0.005 ? App.fmtMoney(v) : '$0';   // a new year starts at $0, not a blank
+    if (banner) banner.textContent = netEarnings > 0.005 ? Commission.money(netEarnings) : '$0';
+    Commission.renderBreakdown(sold, { totalVolume, grossComm, hst, beforeBrokerage, brokerFees, expExtras, netEarnings, capKept, everySold: everyYear.filter(c => Commission.isSold(c)) });
+    if (typeof TaxSetAside !== 'undefined') TaxSetAside.render(everyYear);
 
     document.getElementById('commissions-summary').innerHTML = `
-      <div class="stat2"><div class="stat2-lbl">Total Volume Sold</div><div class="stat2-num" style="font-size:18px;">${App.fmtMoney(totalVolume)}</div></div>
-      <div class="stat2"><div class="stat2-lbl">Gross Commission</div><div class="stat2-num" style="font-size:18px;">${App.fmtMoney(grossComm)}</div></div>
-      <div class="stat2"><div class="stat2-lbl">HST / Tax</div><div class="stat2-num" style="font-size:18px;color:var(--yellow);">${App.fmtMoney(hst)}</div></div>
-      <div class="stat2"><div class="stat2-lbl">Before Brokerage Cut</div><div class="stat2-num" style="font-size:18px;color:var(--accent2);">${App.fmtMoney(beforeBrokerage)}</div></div>
-      <div class="stat2"><div class="stat2-lbl">Brokerage Fees</div><div class="stat2-num" style="font-size:18px;color:var(--coral);">-${Commission.money(brokerFees)}</div>${
+      <div class="stat2"><div class="stat2-lbl">Total Volume Sold</div><div class="stat2-num" style="font-size:18px;">${amt(totalVolume)}</div></div>
+      <div class="stat2"><div class="stat2-lbl">Gross Commission</div><div class="stat2-num" style="font-size:18px;">${amt(grossComm)}</div></div>
+      <div class="stat2"><div class="stat2-lbl">HST / Tax</div><div class="stat2-num" style="font-size:18px;color:var(--yellow);">${amt(hst)}</div></div>
+      <div class="stat2"><div class="stat2-lbl">Before Brokerage Cut</div><div class="stat2-num" style="font-size:18px;color:var(--accent2);">${amt(beforeBrokerage)}</div></div>
+      <div class="stat2"><div class="stat2-lbl">Brokerage Fees</div><div class="stat2-num" style="font-size:18px;color:var(--coral);">${brokerFees > 0.005 ? '-' + Commission.money(brokerFees) : '$0'}</div>${
         capKept > 0.01 ? `<div style="font-size:10px;color:var(--green);font-weight:700;margin-top:2px;">🎯 Capped. ${Commission.money(capKept)} kept</div>` : ''
       }</div>
       <div class="stat2" style="border-left:3px solid var(--green);"><div class="stat2-lbl">Closed Deals</div><div class="stat2-num" style="color:var(--green);">${closedDeals}</div></div>
@@ -3028,8 +3051,9 @@ const Commission = {
 
     // Per-year chain. The cap resets every calendar year, so each year has its
     // own fees-vs-cap story worth seeing separately.
+    // Always every sold deal: a cap year spans two calendar years.
     const years = {};
-    active.forEach(c => {
+    (t.everySold || active).forEach(c => {
       const y = Commission.capYearOf(c);
       const b = years[y] || (years[y] = { deals: 0, volume: 0, gross: 0, hst: 0, fees: 0, net: 0, kept: 0 });
       b.deals++;
@@ -3126,6 +3150,8 @@ const Commission = {
       el.innerHTML = '<div class="empty-state"><div class="empty-icon">💰</div><div class="empty-text">No commissions yet</div><div class="empty-sub">Use the form above to record your first commission</div></div>';
       return;
     }
+    const whichYear = typeof DealYear !== 'undefined' ? DealYear.year() : 'all';
+    if (whichYear !== 'all') list = DealYear.only(list, c => DealYear.commission(c));
     // Fixed columns with a rule between each, so every row lines up (2026-10-03).
     const LINE = 'border-right:1px solid var(--border-strong, var(--border));';
     const CELL = 'padding:11px 12px;' + LINE + 'vertical-align:middle;';
@@ -3140,7 +3166,7 @@ const Commission = {
     const header = `
       <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;flex-wrap:wrap;">
         <div style="font-size:11px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:0.08em;">
-          Commission History &nbsp;<span style="color:var(--accent2);">(${list.length} record${list.length!==1?'s':''})</span>
+          Commission History${whichYear === 'all' ? '' : ` ${whichYear}`} &nbsp;<span style="color:var(--accent2);">(${list.length} record${list.length!==1?'s':''})</span>
         </div>
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
           <div class="cm-sfgroup" role="group" aria-label="Show commissions by side">
@@ -3150,7 +3176,7 @@ const Commission = {
         </div>
       </div>`;
     if (!list.length) {
-      el.innerHTML = header + `<div class="card2" style="padding:22px;text-align:center;font-size:13px;color:var(--text2);">No ${side === 'sell' ? 'seller' : 'buyer'}-side commissions on record yet.</div>`;
+      el.innerHTML = header + `<div class="card2" style="padding:22px;text-align:center;font-size:13px;color:var(--text2);">No ${side === 'all' ? '' : side === 'sell' ? 'seller-side ' : 'buyer-side '}commissions ${whichYear === 'all' ? 'on record yet' : `in ${whichYear}`}.</div>`;
       return;
     }
     el.innerHTML = `${header}
