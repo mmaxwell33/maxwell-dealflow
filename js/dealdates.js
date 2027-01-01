@@ -194,6 +194,12 @@ const DealDates = {
         .filter(a => a.item);
       if (list.length) out.appliances = list;
     }
+    // Read off the MLS sheet on the offer form, used by Make a post
+    if (r.home && typeof r.home === 'object') {
+      const home = {};
+      for (const k of ['bedrooms', 'bathrooms', 'square_feet', 'listing_brokerage', 'listing_brokerage_phone']) { const v = text(r.home[k], 120); if (v) home[k] = v; }
+      if (Object.keys(home).length) out.home = home;
+    }
     if (Array.isArray(r.selected_clause_ids)) {
       const ids = [...new Set(r.selected_clause_ids.map(x => text(x, 80)).filter(Boolean))].slice(0, 50);
       if (ids.length) out.selected_clause_ids = ids;

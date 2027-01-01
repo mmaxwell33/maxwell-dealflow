@@ -3,8 +3,8 @@
 // "Post Maker" template: house photo, address tag, see-through band with the
 // headshot, beds, baths and square feet, name and REALTOR®, eXp logo.
 //   post   1080 x 1350      story  1080 x 1920
-// The MLS® number, price and client name are never drawn. A story keeps clear
-// of the top and bottom, where Instagram puts its own buttons.
+// The MLS® number sits at the bottom left, as on his own posts. The price and
+// client name are never drawn. A story keeps clear of the top and bottom, where Instagram puts its own buttons.
 
 const ShareCard = {
   W: 1080,
@@ -30,8 +30,9 @@ const ShareCard = {
   words(o) {
     const s = o.settings, thanks = o.type === 'thanks';
     // The year cards bring their own title and line (js/yearreview.js)
-    if (o.words) return { tag: '', specs: [], name: s.name || '', phone: ShareCard.dots(s.phone), email: s.email || '', brokerage: s.brokerage || '', ...o.words };
+    if (o.words) return { tag: '', specs: [], mls: '', name: s.name || '', phone: ShareCard.dots(s.phone), email: s.email || '', brokerage: s.brokerage || '', ...o.words };
     return { tag: thanks ? '' : ShareCard.street(o.address), specs: thanks ? [] : ShareCard.specs(o), title: ShareCard.TITLES[o.type],
+      mls: !thanks && !o.noMls && String(o.mls || '').trim() ? `MLS® #${String(o.mls).trim()}` : '',
       city: o.city ? `${String(o.city).trim().toUpperCase()}, NL` : '', name: s.name || '', phone: ShareCard.dots(s.phone), email: s.email || '', brokerage: s.brokerage || '' };
   },
 
@@ -109,6 +110,12 @@ const ShareCard = {
     font(500, T[2], 'Post Serif'); const sw = text(T[0], L, 884, 3); font(400, T[3], 'Post Script'); g.fillText(T[1], L + sw + 17, 884);
     g.fillRect(L, 924, 1040 - L, 2); g.textBaseline = 'middle';
     if (t.city) { g.fillStyle = '#F6F1EC'; font(600, 18); text(t.city, L, 947, 3); }
+    // MLS® number: under the headshot, or beside the town when there is none
+    if (t.mls) {
+      g.fillStyle = '#F6F1EC';
+      if (o.headshot) { fit(600, 20, 290, t.mls, '', 2); text(t.mls, 185 - wide(t.mls, 2) / 2, 1012, 2); }
+      else { font(600, 18); text(t.mls, L + (t.city ? wide(t.city, 3) + 30 : 0), 947, 3); }
+    }
     // Name, REALTOR®, brokerage logo, phone and email
     const logoW = o.logo ? Math.min(150, o.logo.width * 54 / o.logo.height) : 0, room = 1040 - L - (logoW ? logoW + 24 : 0);
     g.fillStyle = '#fff'; fit(700, 31, room - 150, t.name); const nw = g.measureText(t.name).width; g.fillText(t.name, L, 984); font(600, 22); text('REALTOR®', L + nw + 16, 985, 2);

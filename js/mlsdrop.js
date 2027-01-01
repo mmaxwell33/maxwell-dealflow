@@ -77,6 +77,8 @@ const MLSDrop = {
       lot:            { type: 'string', description: 'Lot description as written, e.g. "Fully fenced", "0.5 acre". Empty if not stated.' },
       taxes_annual:   { type: 'string', description: 'Annual property taxes, digits only. Empty if not stated.' },
       condo_fee:      { type: 'string', description: 'Monthly condo or strata fee, digits only. Empty if there is none.' },
+      listing_brokerage:       { type: 'string', description: 'Name of the first listing office, e.g. from "List Office". Leave out any office code in brackets. Empty if not stated.' },
+      listing_brokerage_phone: { type: 'string', description: 'Phone number of that first listing office, not of the listing agent. Empty if not stated.' },
 
       // The listing's own prose, kept verbatim for MAXWELL ONLY. It never
       // reaches a client: it is the listing brokerage's copyrighted marketing
@@ -107,6 +109,7 @@ const MLSDrop = {
                'property_address','mls_number','list_price','property_type','sellers_direction',
                'offer_due_date','offer_due_time','year_built','square_feet','style','bedrooms',
                'bathrooms','recent_updates','heating','garage','lot','taxes_annual','condo_fee',
+               'listing_brokerage','listing_brokerage_phone',
                'listing_remarks','client_note'],
     additionalProperties: false,
   },
@@ -264,6 +267,9 @@ const MLSDrop = {
           'warn');
         return;
       }
+
+      // Keep the size and listing office, so Make a post fills itself in
+      MLSDrop.remember(parsed.mls_number, MLSDrop.home(parsed));
 
       // _fill: the Record Offer form (js/offerprep.js) borrows the reader and
       // takes the result itself. Unset, it fills the viewing form as always.
@@ -492,6 +498,53 @@ const MLSDrop = {
         ? 'background:rgba(176,141,87,0.12);border:1px solid var(--yellow);'
         : 'background:var(--surface-2);border:1px solid var(--border);';
     box.innerHTML = `<div style="${style}border-radius:9px;padding:10px 12px;margin-bottom:14px;font-size:12.5px;line-height:1.5;color:var(--text1);">${html}</div>`;
+  },
+
+  // ── What a post needs from a sheet (js/share.js) ──────────────────────────
+  HOME: ['bedrooms', 'bathrooms', 'square_feet', 'listing_brokerage', 'listing_brokerage_phone'],
+  home(x) {
+    const out = {};
+    for (const k of MLSDrop.HOME) { const v = String(x?.[k] ?? '').trim().slice(0, 120); if (v) out[k] = v; }
+    // "3\\1" on a sheet is 3 full and 1 half bath: 3.5
+    const b = /^(\d+)\s*[\\/]\s*(\d+)$/.exec(out.bathrooms || '');
+    if (b) out.bathrooms = String(+b[1] + +b[2] * .5);
+    return out;
+  },
+  remember(mls, home) {
+    mls = String(mls || '').replace(/\D/g, '');
+    if (!mls || !Object.keys(home || {}).length) return;
+    try { localStorage.setItem('mls-home-' + mls, JSON.stringify(home)); } catch (e) {}
+  },
+  recall(mls) { try { return JSON.parse(localStorage.getItem('mls-home-' + String(mls || '').replace(/\D/g, '')) || 'null'); } catch (e) { return null; } },
+
+  // The home behind an MLS number: this device, then the offer it was read
+  // on, then the sheet kept with the viewing, read once more. Null if none.
+  async findHome(mls) {
+    mls = String(mls || '').replace(/\D/g, '');
+    if (!mls) return null;
+    const have = MLSDrop.recall(mls);
+    if (have) return have;
+    const o = await db.from('offers').select('offer_terms').eq('mls_number', mls).order('created_at', { ascending: false }).limit(5);
+    const kept = (o.data || []).map(r => r.offer_terms?.home).find(h => h && Object.keys(h).length);
+    if (kept) { MLSDrop.remember(mls, kept); return kept; }
+    const v = await db.from('viewings').select('mls_doc_path').eq('mls_number', mls).not('mls_doc_path', 'is', null).limit(1);
+    const path = v.data?.[0]?.mls_doc_path;
+    if (!path) return null;
+    const { data: blob, error } = await db.storage.from('deal-docs').download(path);
+    if (error || !blob) throw new Error('The sheet did not open');
+    const isPdf = /pdf/i.test(blob.type) || /\.pdf$/i.test(path), data = await MLSDrop.toBase64(blob), P = MLSDrop.SCHEMA.properties;
+    const r = await db.functions.invoke('claude-chat', { body: {
+      system: 'You read a residential MLS listing sheet and return a few facts as JSON. Read only what the sheet says. Empty string if not stated. Never guess.',
+      model: MLSDrop.MODEL, max_tokens: 2000,
+      output_config: { effort: 'low', format: { type: 'json_schema', schema: { type: 'object', additionalProperties: false, required: MLSDrop.HOME, properties: Object.fromEntries(MLSDrop.HOME.map(k => [k, P[k]])) } } },
+      messages: [{ role: 'user', content: [
+        isPdf ? { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data } } : { type: 'image', source: { type: 'base64', media_type: blob.type || 'image/jpeg', data } },
+        { type: 'text', text: 'Read the size of the home and the listing office from this sheet.' }] }],
+    } });
+    const home = MLSDrop.home(r.error ? null : MLSDrop.parse(r.data?.text));
+    if (!Object.keys(home).length) throw new Error('The sheet could not be read');
+    MLSDrop.remember(mls, home);
+    return home;
   },
 
   // Reset between openings of the form, so a sheet read for one booking never

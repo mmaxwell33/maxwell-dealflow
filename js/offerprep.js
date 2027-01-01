@@ -276,6 +276,8 @@ const OfferPrep = {
     set('of-address', x.property_address);
     set('of-mls', digits(x.mls_number));
     set('of-listprice', digits(x.list_price));
+    // Size and listing office travel with the offer, ready for Make a post
+    if (typeof MLSDrop !== 'undefined') OfferPrep._terms.home = MLSDrop.home(x);
     // The sheet is not filed with an offer (only bookings keep it)
     if (typeof MLSDrop !== 'undefined') setTimeout(() => { MLSDrop._file = null; MLSDrop._read = false; }, 0);
     if (x.property_type === 'new_build' || x.property_type === 'existing_home') {

@@ -63,9 +63,10 @@ describe('client name and price never appear unless typed', () => {
       expect(t).not.toMatch(R.CLAIM);
     }
   });
-  it('the picture never carries them, or the MLS number', () => {
+  it('the picture never carries them, but it does carry the MLS number', () => {
     const w = JSON.stringify(C.words({ type: 'accepted', address: deal().property_address, city: "St. John's", beds: 3, baths: 2, sqft: '1800', mls: '1234567', settings }));
-    expect(w).not.toMatch(/Quill|412|1234567|MLS/);
+    expect(w).not.toMatch(/Quill|412/);
+    expect(w).toContain('MLS® #1234567');
     expect(w).toMatch(/12 Sample Street/); expect(w).toMatch(/1,800 SQ FT/);
   });
   it('the caption writer is not sent them, even from what he typed', () => {

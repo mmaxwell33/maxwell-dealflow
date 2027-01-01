@@ -192,7 +192,27 @@ ${c.settings.caption_rules ? `His own rules, which come first on style:\n${Share
         noMls: !mls && d?.deal_type === 'new_build', mine: d ? Share.mine(d) : !!listingId, brokerage: d?.listing_brokerage || '', brokeragePhone: d?.listing_brokerage_phone || '', yesDate: d?.share_yes_date || '', yesHow: d?.share_yes_how || '', real: '' } };
     Share._use(post || Share._saved(type));
     Share.render();
+    Share._fromSheet(w);
     Promise.all([ShareCard.loadFonts().catch(() => App.toast('The picture fonts did not load. Check your connection.', 'var(--yellow)')), Share._brand()]).then(() => { if (Share._w === w) Share.paint(); });
+  },
+  // Beds, baths, size and the listing brokerage come off the MLS sheet he
+  // already uploaded. Only empty boxes are filled: what he typed always wins.
+  SHEET: { beds: 'bedrooms', baths: 'bathrooms', sqft: 'square_feet', brokerage: 'listing_brokerage', brokeragePhone: 'listing_brokerage_phone' },
+  async _fromSheet(w) {
+    const gaps = () => Object.keys(Share.SHEET).filter(k => !String(w.f[k] || '').trim() && !(w.f.mine && k.startsWith('brokerage')));
+    const mls = w.f.mls;
+    if (!mls || w.f.noMls || !gaps().length || typeof MLSDrop === 'undefined') return;
+    const say = t => { w.sheetMsg = t; const el = Share._w === w && Share.$('sh-sheet'); if (el) el.textContent = t; };
+    say('Reading the MLS sheet...');
+    let home = null;
+    try { home = await MLSDrop.findHome(mls); } catch (e) { console.warn('[Share] sheet', e?.message || e); if (w.f.mls === mls) say('The MLS sheet could not be read. Type the missing details below.'); return; }
+    if (Share._w !== w || w.f.mls !== mls) return;
+    if (!home) return say('There is no MLS sheet saved for this home. Type the details below.');
+    for (const k of gaps()) {
+      const v = home[Share.SHEET[k]]; if (!v) continue;
+      Share.set(k, v); const el = Share.$('sh-' + k); if (el) el.value = v;
+    }
+    say('Filled in from your MLS sheet. Check it before you save.');
   },
   _saved(type) { const w = Share._w; return Share.posts.find(p => p.post_type === type && p.status !== 'hidden' && (w.d ? p.pipeline_id === w.d.id : w.L ? p.listing_id === w.L.id : false)); },
   // Carry on from a draft. The checks start again: they are about this picture.
@@ -230,7 +250,7 @@ ${c.settings.caption_rules ? `His own rules, which come first on style:\n${Share
       <label class="sh-zoom" for="sh-zoom">Zoom <input type="range" id="sh-zoom" min="100" max="250" value="${w.zoom * 100}" oninput="Share._w.zoom=this.value/100;Share.paint()"></label>
       <div class="sh-two"><label class="btn btn-outline" for="sh-photo">📷 Upload a photo</label>${w.d ? '<button class="btn btn-outline" onclick="Share.dealPhotos()">From this deal</button>' : ''}</div>
       <input type="file" id="sh-photo" accept="image/*" class="sh-hide" onchange="Share.upload(this)"><div id="sh-photos"></div>
-      ${home ? `<div style="margin-top:12px;">${inp('address', 'Address on the picture', 'autocomplete="off"')}<div class="sh-two">${inp('city', 'Town')}${inp('sqft', 'Square feet', 'inputmode="numeric"')}</div><div class="sh-two">${inp('beds', 'Beds', 'inputmode="numeric"')}${inp('baths', 'Baths', 'inputmode="decimal"')}</div></div>` : ''}
+      ${home ? `<div class="sh-sub" style="margin-top:12px;" id="sh-sheet" role="status">${e(w.sheetMsg)}</div><div style="margin-top:12px;">${inp('address', 'Address on the picture', 'autocomplete="off"')}<div class="sh-two">${inp('city', 'Town')}${inp('sqft', 'Square feet', 'inputmode="numeric"')}</div><div class="sh-two">${inp('beds', 'Beds', 'inputmode="numeric"')}${inp('baths', 'Baths', 'inputmode="decimal"')}</div></div>` : ''}
 
       <h3 class="sh-h">2. The caption</h3>
       ${home ? `${w.d || w.L ? '' : `<label class="sh-tick"><input type="checkbox" ${f.mine ? 'checked' : ''} onchange="Share.set('mine',this.checked,true)"> This is my own listing</label>`}
@@ -274,7 +294,8 @@ ${c.settings.caption_rules ? `His own rules, which come first on style:\n${Share
     if (redraw) { const y = Share._scroll(); Share.render(); Share._scroll(y); return; }
     const ta = Share.$('sh-caption'); if (ta) ta.value = w.text;
     if (k === 'real') Share.$('sh-suggest')?.remove();
-    if (['address', 'city', 'beds', 'baths', 'sqft'].includes(k)) Share.paint();
+    if (k === 'mls' && /^\d{7}$/.test(String(v).trim())) Share._fromSheet(w);
+    if (['address', 'city', 'beds', 'baths', 'sqft', 'mls'].includes(k)) Share.paint();
     Share.recheck();
   },
   _scroll(y) { let el = Share.$('sh-canvas')?.parentElement; while (el && el.scrollHeight <= el.clientHeight + 1) el = el.parentElement; if (!el) return 0; if (y !== undefined) el.scrollTop = y; return el.scrollTop; },
